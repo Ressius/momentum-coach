@@ -13,7 +13,11 @@
   - Moteur de paliers réalistes 2027 adapté à la taille (6'0" / 183 cm, départ 290 lb) avec garde-fous sécurité
   - Onboarding en 3 étapes + Tableau de bord + Écran Paramètres complet
   - Stockage *offline-first* (DataStore + Cloud Firestore) & workflow CI GitHub Actions pour générer l'APK
-- [ ] **Phase 2 — Intégration Google Health Connect** (lecture Pixel Watch/Fitbit + balance connectée, synchro en arrière-plan)
+- [x] **Phase 2 — Intégration Google Health Connect**
+  - Permissions granulaires Android 16 (lecture/écriture poids et séances, pas, FC, FC repos, calories actives/totales, sommeil, lecture en arrière-plan)
+  - Moteur analytique (`ComputeHealthSummaryUseCase`) : moyenne mobile de poids sur 7 jours, pente hebdomadaire, TDEE observé, score de récupération (0–100) et déduplication automatique Momentum / Pixel Watch (Fitbit)
+  - Synchronisation *offline-first* (DataStore + miroir Cloud Firestore) et tâche périodique `WorkManager` toutes les 6 heures
+  - Tableau de bord biométrique en direct et gestion des permissions dans les réglages
 - [ ] **Phase 3 — Moteur IA Gemini (Firebase AI Logic)** (plans hebdomadaires JSON structurés + chat coach adaptatif)
 - [ ] **Phase 4 — Mode Séance Guidée & Repères de Déficit Calorique**
 - [ ] **Phase 5 — Graphiques & Tableau de bord complet 2027**

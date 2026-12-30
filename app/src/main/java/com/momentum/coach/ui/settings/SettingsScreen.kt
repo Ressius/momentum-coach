@@ -44,10 +44,14 @@ fun SettingsScreen(
     onUpdateProfile: (UserProfile) -> Unit,
     onResetOnboarding: () -> Unit,
     onTriggerCloudSync: () -> Unit,
+    onRequestHealthPermissions: (Boolean) -> Unit,
+    onSyncHealthNow: () -> Unit,
+    onOpenHealthConnectSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val profile = uiState.profile
     val trajectory = uiState.trajectory
+    val perms = uiState.healthPermissions
 
     Column(
         modifier = modifier
@@ -61,6 +65,71 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
+
+        // Google Health Connect Management
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Google Health Connect (Pixel Watch & Balance)", fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (perms.hasCorePermissions) {
+                        "Connecté (${perms.grantedCount}/${perms.requiredCount} permissions actives). " +
+                            if (perms.hasBackgroundReadPermission) {
+                                "Synchro en arrière-plan activée (toutes les 6h)."
+                            } else {
+                                "Synchro automatique à chaque ouverture de Momentum."
+                            }
+                    } else {
+                        "${perms.availability.label} — non connecté."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!perms.hasCorePermissions) {
+                        Button(
+                            onClick = { onRequestHealthPermissions(false) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Autoriser")
+                        }
+                    } else {
+                        Button(
+                            onClick = onSyncHealthNow,
+                            enabled = !uiState.isSyncingHealth,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(if (uiState.isSyncingHealth) "Synchro..." else "Synchroniser")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenHealthConnectSettings,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Réglages HC")
+                    }
+                }
+
+                if (perms.hasCorePermissions && perms.isBackgroundReadSupported && !perms.hasBackgroundReadPermission) {
+                    OutlinedButton(
+                        onClick = { onRequestHealthPermissions(true) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Activer la lecture en arrière-plan (sync 6h)")
+                    }
+                }
+            }
+        }
 
         // Firebase Cloud Sync Status
         Card(
@@ -80,9 +149,9 @@ fun SettingsScreen(
                 )
                 Button(
                     onClick = onTriggerCloudSync,
-                    enabled = uiState.firebaseState.isConfigured && !uiState.isSyncing,
+                    enabled = uiState.firebaseState.isConfigured && !uiState.isSyncingCloud,
                 ) {
-                    Text(if (uiState.isSyncing) "Synchronisation..." else "Synchroniser maintenant")
+                    Text(if (uiState.isSyncingCloud) "Synchronisation..." else "Synchroniser Firestore")
                 }
             }
         }
@@ -304,7 +373,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "Momentum v0.1 (Phase 1) • ${MilestoneCalculator.formatHeight(profile.heightInches)}",
+            text = "Momentum v0.2 (Phase 2 — Health Connect) • ${MilestoneCalculator.formatHeight(profile.heightInches)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

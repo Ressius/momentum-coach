@@ -42,9 +42,13 @@ private data class NavDestination(
 fun MomentumApp(
     uiState: MomentumUiState,
     onUpdateProfile: (UserProfile) -> Unit,
+    onRecordManualWeight: (Double) -> Unit,
     onCompleteOnboarding: (UserProfile) -> Unit,
     onResetOnboarding: () -> Unit,
     onTriggerCloudSync: () -> Unit,
+    onRequestHealthPermissions: (Boolean) -> Unit,
+    onSyncHealthNow: () -> Unit,
+    onOpenHealthConnectSettings: () -> Unit,
 ) {
     if (uiState.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -87,20 +91,22 @@ fun MomentumApp(
         when (selectedTab) {
             0 -> HomeScreen(
                 uiState = uiState,
-                onUpdateProfile = onUpdateProfile,
+                onRecordManualWeight = onRecordManualWeight,
+                onRequestHealthPermissions = { onRequestHealthPermissions(false) },
+                onSyncHealthNow = onSyncHealthNow,
                 onOpenSettings = { selectedTab = 3 },
                 modifier = Modifier.padding(innerPadding),
             )
             1 -> UpcomingPhaseScreen(
                 icon = Icons.Default.CalendarMonth,
                 title = "Plan adaptatif hebdomadaire",
-                description = "Arrive dès la Phase 3 : Gemini générera ton programme semaine par semaine (Maison, Gym ou Extérieur) et l'ajustera selon ton poids et tes stats Pixel Watch / Fitbit.",
+                description = "Arrive en Phase 3 : Gemini utilisera tes vraies données Health Connect (poids lissé 7j, sommeil, FC repos et séances montre) pour créer et ajuster ton programme semaine par semaine.",
                 modifier = Modifier.padding(innerPadding),
             )
             2 -> UpcomingPhaseScreen(
                 icon = Icons.Default.AutoAwesome,
                 title = "Coach Gemini",
-                description = "Arrive dès la Phase 3 : discute en direct avec Gemini pour adapter la séance du jour (manque de temps, fatigue, changement d'équipement) grâce à tes données Health Connect.",
+                description = "Arrive en Phase 3 : discute en direct avec Gemini pour adapter la séance du jour selon ton score de récupération (${uiState.healthSummary.recoveryScore}/100), ton lieu et ton temps disponible.",
                 modifier = Modifier.padding(innerPadding),
             )
             else -> SettingsScreen(
@@ -108,6 +114,9 @@ fun MomentumApp(
                 onUpdateProfile = onUpdateProfile,
                 onResetOnboarding = onResetOnboarding,
                 onTriggerCloudSync = onTriggerCloudSync,
+                onRequestHealthPermissions = onRequestHealthPermissions,
+                onSyncHealthNow = onSyncHealthNow,
+                onOpenHealthConnectSettings = onOpenHealthConnectSettings,
                 modifier = Modifier.padding(innerPadding),
             )
         }

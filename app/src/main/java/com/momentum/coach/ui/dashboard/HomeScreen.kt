@@ -10,22 +10,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,23 +49,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.momentum.coach.domain.model.UserProfile
+import com.momentum.coach.domain.model.HealthConnectAvailability
+import com.momentum.coach.domain.model.RecoveryStatus
+import com.momentum.coach.domain.usecase.ComputeHealthSummaryUseCase
 import com.momentum.coach.domain.usecase.MilestoneCalculator
 import com.momentum.coach.ui.MomentumUiState
+import com.momentum.coach.ui.theme.MomentumAmber
+import com.momentum.coach.ui.theme.MomentumEmerald
+import com.momentum.coach.ui.theme.MomentumTeal
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     uiState: MomentumUiState,
-    onUpdateProfile: (UserProfile) -> Unit,
+    onRecordManualWeight: (Double) -> Unit,
+    onRequestHealthPermissions: () -> Unit,
+    onSyncHealthNow: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val profile = uiState.profile
     val trajectory = uiState.trajectory
+    val health = uiState.healthSummary
+    val perms = uiState.healthPermissions
     var showWeightDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -102,7 +126,7 @@ fun HomeScreen(
             )
         }
 
-        // Hero Card: Current Weight & 2027 Trajectory
+        // Hero Card: Current Weight, 7-day Rolling Average & 2027 Trajectory
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             shape = RoundedCornerShape(24.dp),
@@ -119,7 +143,11 @@ fun HomeScreen(
                 ) {
                     Column {
                         Text(
-                            text = "POIDS ACTUEL",
+                            text = if (health.latestWeightSource != null) {
+                                "POIDS ACTUEL • ${health.latestWeightSource.uppercase()}"
+                            } else {
+                                "POIDS ACTUEL"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -132,6 +160,18 @@ fun HomeScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        health.rolling7DayWeightLbs?.let { avg7 ->
+                            val trendSuffix = health.weeklyWeightTrendLbs?.let { trend ->
+                                val sign = if (trend > 0) "+" else ""
+                                "  ($sign${String.format(Locale.CANADA_FRENCH, "%.1f", trend)} lb/sem.)"
+                            }.orEmpty()
+                            Text(
+                                text = "Moy. 7j : ${MilestoneCalculator.formatWeight(avg7, profile.preferredUnit)}$trendSuffix",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                     OutlinedButton(onClick = { showWeightDialog = true }) {
                         Icon(Icons.Default.Scale, contentDescription = null)
@@ -180,9 +220,242 @@ fun HomeScreen(
                     )
                     MetricPill(
                         label = "Séances",
-                        value = "${profile.sessionsPerWeek}x ${profile.sessionDurationMinutes}m",
+                        value = "${health.weeklyWorkoutsCompleted}/${profile.sessionsPerWeek} sem.",
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+        }
+
+        // Google Health Connect Live Card (Pixel Watch / Fitbit + Smart Scale)
+        if (!perms.hasCorePermissions) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MonitorHeart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = "Connecter Google Health Connect",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    Text(
+                        text = when (perms.availability) {
+                            HealthConnectAvailability.AVAILABLE ->
+                                "Autorise Momentum à lire automatiquement ta Pixel Watch / Fitbit (pas, calories, sommeil, FC, séances) et ta balance connectée."
+                            else -> perms.availability.label
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
+                    )
+                    Button(
+                        onClick = onRequestHealthPermissions,
+                        enabled = perms.availability == HealthConnectAvailability.AVAILABLE,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Autoriser Health Connect")
+                    }
+                }
+            }
+        } else {
+            // Recovery Score & Live Pixel Watch / Fitbit Grid
+            val recoveryColor = when (health.recoveryStatus) {
+                RecoveryStatus.OPTIMAL -> MomentumEmerald
+                RecoveryStatus.MODERATE -> MomentumAmber
+                RecoveryStatus.LOW -> Color(0xFFFF6E6E)
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = MomentumTeal)
+                            Column {
+                                Text(
+                                    text = "Health Connect • Pixel Watch & Balance",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = health.lastSyncEpochMillis?.let {
+                                        "Synchro : ${formatShortDateTime(it)}"
+                                    } ?: "Prêt à synchroniser",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (uiState.isSyncingHealth) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            IconButton(onClick = onSyncHealthNow) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Synchroniser Health Connect")
+                            }
+                        }
+                    }
+
+                    // Recovery Readiness Banner
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = health.recoveryStatus.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = recoveryColor,
+                                )
+                                Text(
+                                    text = health.recoveryStatus.guidance,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = "${health.recoveryScore}/100",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = recoveryColor,
+                            )
+                        }
+                    }
+
+                    // 2x2 Live Telemetry Grid
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StatTile(
+                            icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+                            label = "Pas aujourd'hui",
+                            value = formatCount(health.todaySteps),
+                            subtext = "Moy. 7j : ${formatCount(health.avg7DaySteps)}",
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            icon = Icons.Default.LocalFireDepartment,
+                            label = "Calories brûlées",
+                            value = if (health.todayTotalCaloriesKcal > 0) {
+                                "${health.todayTotalCaloriesKcal} kcal"
+                            } else {
+                                "${health.todayActiveCaloriesKcal} act."
+                            },
+                            subtext = if (health.avg7DayTotalCaloriesKcal > 0) {
+                                "TDEE 7j : ${health.avg7DayTotalCaloriesKcal}"
+                            } else {
+                                "Actives : ${health.todayActiveCaloriesKcal} kcal"
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StatTile(
+                            icon = Icons.Default.Bedtime,
+                            label = "Sommeil",
+                            value = ComputeHealthSummaryUseCase.formatSleepDuration(health.lastNightSleepMinutes),
+                            subtext = "Moy. 7j : ${ComputeHealthSummaryUseCase.formatSleepDuration(health.avg7DaySleepMinutes)}",
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            icon = Icons.Default.Favorite,
+                            label = "FC au repos",
+                            value = health.latestRestingHeartRateBpm?.let { "$it bpm" } ?: "—",
+                            subtext = "${health.weeklyWorkoutsCompleted} séances / 7j",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Recent Deduplicated Workouts
+                    if (health.recentSessions.isNotEmpty()) {
+                        Text(
+                            text = "Séances récentes (dédupliquées)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        health.recentSessions.take(3).forEach { session ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FitnessCenter,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Column {
+                                        Text(
+                                            text = session.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "${formatShortDateTime(session.startEpochMillis)} • ${ComputeHealthSummaryUseCase.friendlySourceName(session.sourcePackage)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${session.durationMinutes} min",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -250,7 +523,7 @@ fun HomeScreen(
             }
         }
 
-        // Active Training Setup
+        // Active Training Setup & Phase 3 Preview
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             shape = RoundedCornerShape(20.dp),
@@ -260,11 +533,17 @@ fun HomeScreen(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "Profil d'entraînement actif",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = "Profil prêt pour le Coach Gemini (Phase 3)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Text(
                     text = profile.progressionStyle.title,
                     style = MaterialTheme.typography.bodyMedium,
@@ -280,25 +559,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
-
-        // Roadmap Readiness Cards (Phases 2 & 3)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            IntegrationStatusCard(
-                title = "Health Connect",
-                subtitle = "Phase 2 : Pixel Watch, Fitbit & balance",
-                icon = Icons.Default.MonitorHeart,
-                modifier = Modifier.weight(1f),
-            )
-            IntegrationStatusCard(
-                title = "Coach Gemini",
-                subtitle = "Phase 3 : Plan adaptatif & chat IA",
-                icon = Icons.Default.AutoAwesome,
-                modifier = Modifier.weight(1f),
-            )
         }
 
         Text(
@@ -329,7 +589,11 @@ fun HomeScreen(
                         valueRange = 160f..340f,
                     )
                     Text(
-                        text = "En Phase 2, cette valeur sera lue automatiquement depuis ta balance connectée via Health Connect.",
+                        text = if (perms.hasWriteWeightPermission) {
+                            "Cette pesée sera enregistrée dans Momentum et écrite dans Google Health Connect."
+                        } else {
+                            "Connecte Health Connect pour synchroniser automatiquement ta balance connectée et sauvegarder tes pesées."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -338,7 +602,7 @@ fun HomeScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateProfile(profile.copy(currentWeightLbs = tempWeight))
+                        onRecordManualWeight(tempWeight)
                         showWeightDialog = false
                     },
                 ) {
@@ -384,28 +648,59 @@ private fun MetricPill(
 }
 
 @Composable
-private fun IntegrationStatusCard(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun StatTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    subtext: String,
     modifier: Modifier = Modifier,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = subtext,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
+
+private fun formatCount(value: Long): String {
+    return if (value <= 0L) "—" else String.format(Locale.CANADA_FRENCH, "%,d", value)
+}
+
+private fun formatShortDateTime(epochMillis: Long): String {
+    val formatter = DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.CANADA_FRENCH)
+    return Instant.ofEpochMilli(epochMillis)
+        .atZone(ZoneId.systemDefault())
+        .format(formatter)
 }

@@ -1,11 +1,15 @@
 package com.momentum.coach.ui
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.momentum.coach.data.firebase.FirebaseConnectionState
 import com.momentum.coach.data.firebase.MomentumFirebaseProvider
+import com.momentum.coach.data.repository.HealthDataRepository
 import com.momentum.coach.data.repository.UserProfileRepository
+import com.momentum.coach.domain.model.HealthDashboardSummary
+import com.momentum.coach.domain.model.HealthPermissionState
 import com.momentum.coach.domain.model.TrajectorySummary
 import com.momentum.coach.domain.model.UserProfile
 import com.momentum.coach.domain.usecase.MilestoneCalculator
@@ -20,28 +24,42 @@ data class MomentumUiState(
     val isLoading: Boolean = true,
     val profile: UserProfile = UserProfile(),
     val trajectory: TrajectorySummary = MilestoneCalculator.computeTrajectory(UserProfile()),
+    val healthSummary: HealthDashboardSummary = HealthDashboardSummary(),
+    val healthPermissions: HealthPermissionState = HealthPermissionState(),
     val firebaseState: FirebaseConnectionState = FirebaseConnectionState(),
-    val isSyncing: Boolean = false,
+    val isSyncingCloud: Boolean = false,
+    val isSyncingHealth: Boolean = false,
 )
 
 class MomentumViewModel(
     private val userProfileRepository: UserProfileRepository,
+    private val healthDataRepository: HealthDataRepository,
     private val firebaseProvider: MomentumFirebaseProvider,
 ) : ViewModel() {
 
-    private val isSyncing = MutableStateFlow(false)
+    private val isSyncingCloud = MutableStateFlow(false)
+    private val isSyncingHealth = MutableStateFlow(false)
+
+    private val syncFlags = combine(isSyncingCloud, isSyncingHealth) { cloud, health ->
+        cloud to health
+    }
 
     val uiState: StateFlow<MomentumUiState> = combine(
         userProfileRepository.userProfile,
+        healthDataRepository.healthSummary,
+        healthDataRepository.permissionState,
         firebaseProvider.state,
-        isSyncing,
-    ) { profile, firebase, syncing ->
+        syncFlags,
+    ) { profile, healthSummary, healthPerms, firebase, (cloudSyncing, healthSyncing) ->
         MomentumUiState(
             isLoading = false,
             profile = profile,
             trajectory = MilestoneCalculator.computeTrajectory(profile),
+            healthSummary = healthSummary,
+            healthPermissions = healthPerms,
             firebaseState = firebase,
-            isSyncing = syncing,
+            isSyncingCloud = cloudSyncing,
+            isSyncingHealth = healthSyncing,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -51,11 +69,23 @@ class MomentumViewModel(
 
     init {
         syncCloud()
+        refreshHealthAndSync()
     }
 
     fun saveProfile(updated: UserProfile) {
         viewModelScope.launch {
             userProfileRepository.saveProfile(updated)
+        }
+    }
+
+    fun recordManualWeight(weightLbs: Double) {
+        viewModelScope.launch {
+            isSyncingHealth.value = true
+            try {
+                healthDataRepository.recordManualWeight(weightLbs)
+            } finally {
+                isSyncingHealth.value = false
+            }
         }
     }
 
@@ -76,24 +106,48 @@ class MomentumViewModel(
 
     fun syncCloud() {
         viewModelScope.launch {
-            isSyncing.value = true
+            isSyncingCloud.value = true
             try {
                 userProfileRepository.syncFromCloudIfNewer()
             } finally {
-                isSyncing.value = false
+                isSyncingCloud.value = false
             }
         }
+    }
+
+    fun refreshHealthAndSync() {
+        viewModelScope.launch {
+            isSyncingHealth.value = true
+            try {
+                val perms = healthDataRepository.refreshPermissionState()
+                if (perms.hasCorePermissions) {
+                    healthDataRepository.syncFromHealthConnect()
+                }
+            } finally {
+                isSyncingHealth.value = false
+            }
+        }
+    }
+
+    fun getHealthPermissionsToRequest(includeBackground: Boolean = false): Set<String> {
+        return healthDataRepository.healthConnectManager.getPermissionsToRequest(includeBackground)
+    }
+
+    fun createHealthConnectSettingsIntent(): Intent {
+        return healthDataRepository.healthConnectManager.createSettingsIntent()
     }
 
     companion object {
         fun factory(
             userProfileRepository: UserProfileRepository,
+            healthDataRepository: HealthDataRepository,
             firebaseProvider: MomentumFirebaseProvider,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 return MomentumViewModel(
                     userProfileRepository = userProfileRepository,
+                    healthDataRepository = healthDataRepository,
                     firebaseProvider = firebaseProvider,
                 ) as T
             }
