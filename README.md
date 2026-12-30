@@ -1,0 +1,33 @@
+<p align="center">
+  <img src="docs/assets/momentum-icon.png" alt="Momentum App Icon" width="128" />
+</p>
+
+# Momentum — Coach Fitness Adaptatif (Pixel 10 + Health Connect + Gemini)
+
+**Momentum** (`com.momentum.coach`) est une application Android native (Kotlin + Jetpack Compose + Material 3) conçue pour accompagner une perte de poids durable et progressive vers 2027, connectée à **Google Health Connect** (Pixel Watch / Fitbit + balance connectée), **Cloud Firestore** (hors-ligne) et **Gemini** via **Firebase AI Logic**.
+
+## Feuille de route
+
+- [x] **Phase 1 — Fondations Android, Firebase & Paramétrage**
+  - Projet Android natif ciblant Android 16 (Pixel 10), icône adaptative Material You
+  - Moteur de paliers réalistes 2027 adapté à la taille (6'0" / 183 cm, départ 290 lb) avec garde-fous sécurité
+  - Onboarding en 3 étapes + Tableau de bord + Écran Paramètres complet
+  - Stockage *offline-first* (DataStore + Cloud Firestore) & workflow CI GitHub Actions pour générer l'APK
+- [ ] **Phase 2 — Intégration Google Health Connect** (lecture Pixel Watch/Fitbit + balance connectée, synchro en arrière-plan)
+- [ ] **Phase 3 — Moteur IA Gemini (Firebase AI Logic)** (plans hebdomadaires JSON structurés + chat coach adaptatif)
+- [ ] **Phase 4 — Mode Séance Guidée & Repères de Déficit Calorique**
+- [ ] **Phase 5 — Graphiques & Tableau de bord complet 2027**
+- [ ] **Phase 6 — Finitions Pixel 10, Rappels intelligents & Release**
+
+## Compiler l'APK localement
+
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+L'APK est généré dans `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Configuration Firebase & Installation Pixel 10
+
+Voir le guide complet dans [`docs/SETUP_FIREBASE_AND_PIXEL10.md`](docs/SETUP_FIREBASE_AND_PIXEL10.md).

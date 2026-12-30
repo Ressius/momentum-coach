@@ -1,0 +1,24 @@
+{
+  "_comment": "Copie ce fichier vers app/google-services.json en le téléchargeant depuis ta console Firebase (Project Settings -> Android app com.momentum.coach). Ne commite jamais ton vrai google-services.json dans un dépôt public.",
+  "project_info": {
+    "project_number": "YOUR_PROJECT_NUMBER",
+    "project_id": "your-momentum-firebase-project",
+    "storage_bucket": "your-momentum-firebase-project.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.momentum.coach"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "YOUR_FIREBASE_ANDROID_API_KEY"
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
