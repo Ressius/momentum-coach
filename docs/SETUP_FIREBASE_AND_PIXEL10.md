@@ -30,9 +30,9 @@
      }
      ```
    - **AI Services → AI Logic** : lance l'assistant et choisis **Gemini Developer API** (gratuit pour démarrer) + note le jeton de débogage **App Check** lors du premier lancement en debug.
-4. **Pour compiler automatiquement ton APK connecté à Firebase via GitHub Actions** :
-   - Encode ton `google-services.json` en Base64 (`base64 -w 0 google-services.json`).
+4. **Pour compiler automatiquement ton APK connecté à Firebase via GitHub Actions (100 % mobile, sans Base64 requis)** :
+   - Ouvre `google-services.json` sur ton Pixel 10 (avec Chrome, Files ou un éditeur de texte), puis fais **Tout sélectionner → Copier**.
    - Dans ton dépôt GitHub → **Settings → Secrets and variables → Actions → New repository secret** :
-     - Nom : `GOOGLE_SERVICES_JSON_BASE64`
-     - Valeur : la chaîne Base64.
-   - Relance le workflow **Build Momentum APK** et télécharge l'APK généré connecté à ton projet Firebase !
+     - Nom : `GOOGLE_SERVICES_JSON` (ou `GOOGLE_SERVICES_JSON_BASE64` — les deux acceptent le JSON brut ou le Base64)
+     - Valeur : colle directement le contenu du fichier `google-services.json`.
+   - Va dans **Actions → Build Momentum APK → Run workflow** et télécharge ton APK connecté à Firebase !

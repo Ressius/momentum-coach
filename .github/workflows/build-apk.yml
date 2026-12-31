@@ -24,12 +24,19 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode optional google-services.json secret
+      - name: Configure optional google-services.json secret (raw JSON or Base64)
         env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          RAW="${GOOGLE_SERVICES_JSON:-$GOOGLE_SERVICES_JSON_BASE64}"
+          if [ -n "$RAW" ]; then
+            TRIMMED="$(printf '%s' "$RAW" | sed -e 's/^[[:space:]]*//')"
+            if [[ "$TRIMMED" == \{* ]]; then
+              printf '%s' "$RAW" > app/google-services.json
+            else
+              printf '%s' "$RAW" | tr -d '\n\r ' | base64 -d > app/google-services.json
+            fi
           fi
 
       - name: Run unit tests
