@@ -1,5 +1,6 @@
 package com.momentum.coach.ui.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.momentum.coach.domain.model.CoachChatMessage
 import com.momentum.coach.ui.MomentumUiState
+import com.momentum.coach.ui.components.MomentumCard
+import com.momentum.coach.ui.theme.MomentumBorder
+import com.momentum.coach.ui.theme.MomentumTurquoise
 
 @Composable
 fun CoachChatScreen(
@@ -124,27 +128,18 @@ fun CoachChatScreen(
         ) {
             if (uiState.chatMessages.isEmpty() && uiState.streamingCoachReply == null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "Salut ${uiState.profile.displayName} !",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "Je connais ton objectif 2027, ton équipement (Maison, Gym, Extérieur) et tes dernières stats Health Connect. Demande-moi d'ajuster une séance, remplacer un exercice ou optimiser ta perte de poids.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    MomentumCard(cornerRadius = 22.dp, contentPadding = 18.dp) {
+                        Text(
+                            text = "Salut ${uiState.profile.displayName} !",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Je connais ton objectif 2027, ton équipement (Maison, Gym, Extérieur) et tes dernières stats Health Connect. Demande-moi d'ajuster une séance, remplacer un exercice ou optimiser ta perte de poids.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -236,6 +231,14 @@ private fun ChatBubble(message: CoachChatMessage) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+            ),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (message.isFromUser) {
+                    MomentumTurquoise.copy(alpha = 0.45f)
+                } else {
+                    MomentumBorder
                 },
             ),
             shape = RoundedCornerShape(

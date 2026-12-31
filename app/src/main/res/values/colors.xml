@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0B1320</color>
-    <color name="momentum_obsidian">#0B1320</color>
-    <color name="momentum_emerald">#10E5A1</color>
-    <color name="momentum_teal">#00C8D7</color>
+    <color name="ic_launcher_background">#0C1222</color>
+    <color name="momentum_obsidian">#0B1020</color>
+    <color name="momentum_turquoise">#00D4E6</color>
+    <color name="momentum_mauve">#A855F7</color>
 </resources>

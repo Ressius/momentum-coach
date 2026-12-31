@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -64,6 +62,7 @@ import com.momentum.coach.domain.model.HouseholdFoodPreferences
 import com.momentum.coach.domain.model.MealStyle
 import com.momentum.coach.domain.usecase.CalorieBudgetUseCase
 import com.momentum.coach.ui.MomentumUiState
+import com.momentum.coach.ui.components.MomentumCard
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -188,127 +187,116 @@ private fun CalorieBudgetSubTab(
     val todayLogs = uiState.loggedMeals.filter { it.dateIso == todayIso }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    MomentumCard(cornerRadius = 22.dp, contentPadding = 18.dp) {
+        Text(
+            text = "Budget calorique dynamique",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = "${budget.burnSourceLabel} : ~${budget.estimatedBurnedKcal} kcal brûlées − ${budget.targetDeficitKcal} kcal déficit",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column {
+                Text(
+                    text = "${budget.consumedCaloriesKcal} / ${budget.dailyCalorieBudgetKcal} kcal",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = if (budget.remainingCaloriesKcal >= 0) {
+                        "Il te reste ${budget.remainingCaloriesKcal} kcal aujourd'hui"
+                    } else {
+                        "Dépassement de ${-budget.remainingCaloriesKcal} kcal"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            Button(
+                onClick = { showAddDialog = true },
+                shape = RoundedCornerShape(999.dp),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Ajouter")
+            }
+        }
+
+        LinearProgressIndicator(
+            progress = { budget.calorieProgressFraction.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Budget calorique dynamique",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                text = "Protéines : ${budget.consumedProteinGrams} / ${budget.dailyProteinTargetGrams} g",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "${budget.burnSourceLabel} : ~${budget.estimatedBurnedKcal} kcal brûlées − ${budget.targetDeficitKcal} kcal déficit",
-                style = MaterialTheme.typography.bodySmall,
+                text = "Déficit estimé : ${budget.estimatedActualDeficitKcal} kcal",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column {
-                    Text(
-                        text = "${budget.consumedCaloriesKcal} / ${budget.dailyCalorieBudgetKcal} kcal",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = if (budget.remainingCaloriesKcal >= 0) {
-                            "Il te reste ${budget.remainingCaloriesKcal} kcal aujourd'hui"
-                        } else {
-                            "Dépassement de ${-budget.remainingCaloriesKcal} kcal"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                Button(onClick = { showAddDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Ajouter")
-                }
-            }
-
-            LinearProgressIndicator(
-                progress = { budget.calorieProgressFraction.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Protéines : ${budget.consumedProteinGrams} / ${budget.dailyProteinTargetGrams} g",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "Déficit estimé : ${budget.estimatedActualDeficitKcal} kcal",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            LinearProgressIndicator(
-                progress = { budget.proteinProgressFraction.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
-                color = MaterialTheme.colorScheme.secondary,
-            )
         }
+        LinearProgressIndicator(
+            progress = { budget.proteinProgressFraction.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp),
+            color = MaterialTheme.colorScheme.secondary,
+        )
     }
 
     // Quick-Add Preset Chips
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Journal d'aujourd'hui", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    MomentumCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+        Text("Journal d'aujourd'hui", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
 
-            if (todayLogs.isEmpty()) {
-                Text(
-                    text = "Aucun repas enregistré aujourd'hui. Ajoute un repas manuellement ou clique sur un plat dans l'onglet « Menu 2 pers. » pour le logger en 1 tap.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = onGoToMenu, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.padding(3.dp))
-                    Text("Voir le menu de la semaine")
-                }
-            } else {
-                todayLogs.forEach { entry ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(entry.label, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                text = "${entry.caloriesKcal} kcal • ${entry.proteinGrams} g protéines",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IconButton(onClick = { onDeleteLoggedMeal(entry.id) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer")
-                        }
+        if (todayLogs.isEmpty()) {
+            Text(
+                text = "Aucun repas enregistré aujourd'hui. Ajoute un repas manuellement ou clique sur un plat dans l'onglet « Menu 2 pers. » pour le logger en 1 tap.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onGoToMenu,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(3.dp))
+                Text("Voir le menu de la semaine")
+            }
+        } else {
+            todayLogs.forEach { entry ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(entry.label, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "${entry.caloriesKcal} kcal • ${entry.proteinGrams} g protéines",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = { onDeleteLoggedMeal(entry.id) }) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer")
                     }
                 }
             }
@@ -358,6 +346,7 @@ private fun CalorieBudgetSubTab(
                         )
                         showAddDialog = false
                     },
+                    shape = RoundedCornerShape(999.dp),
                 ) {
                     Text("Enregistrer")
                 }
@@ -382,90 +371,82 @@ private fun WeeklyMealPlanSubTab(
     var selectedDayIndex by rememberSaveable { mutableIntStateOf(todayDayIndex) }
 
     if (mealPlan == null) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        MomentumCard(cornerRadius = 22.dp, contentPadding = 20.dp) {
+            Icon(Icons.Default.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                text = "Plan de repas 7 jours pour 2 personnes",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Gemini prépare un menu complet pour toi et ${uiState.householdFoodPreferences.partnerName} (un seul plat cuisiné avec portions ajustées pour chacun) et génère automatiquement ta liste d'épicerie consolidée pour Maxi.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Default.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = "Plan de repas 7 jours pour 2 personnes",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "Gemini prépare un menu complet pour toi et ${uiState.householdFoodPreferences.partnerName} (un seul plat cuisiné avec portions ajustées pour chacun) et génère automatiquement ta liste d'épicerie consolidée pour Maxi.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                OutlinedButton(
+                    onClick = onOpenPrefs,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    OutlinedButton(onClick = onOpenPrefs, modifier = Modifier.weight(1f)) {
-                        Text("Préférences")
+                    Text("Préférences")
+                }
+                Button(
+                    onClick = onGenerateMealPlan,
+                    enabled = !uiState.isGeneratingMealPlan,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1.3f),
+                ) {
+                    if (uiState.isGeneratingMealPlan) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
-                    Button(
-                        onClick = onGenerateMealPlan,
-                        enabled = !uiState.isGeneratingMealPlan,
-                        modifier = Modifier.weight(1.3f),
-                    ) {
-                        if (uiState.isGeneratingMealPlan) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.padding(3.dp))
-                        Text(if (uiState.isGeneratingMealPlan) "Création..." else "Générer le menu")
-                    }
+                    Spacer(Modifier.padding(3.dp))
+                    Text(if (uiState.isGeneratingMealPlan) "Création..." else "Générer le menu")
                 }
             }
         }
         return
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    MomentumCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+        Text(mealPlan.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            text = mealPlan.coachNote,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(mealPlan.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                text = mealPlan.coachNote,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            AssistChip(onClick = {}, label = { Text("~${mealPlan.estimatedWeeklyCostCad} $ CAD / sem.") })
+            AssistChip(onClick = onOpenGrocery, label = { Text("${mealPlan.groceryItems.size} articles Maxi") })
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onGenerateMealPlan,
+                enabled = !uiState.isGeneratingMealPlan,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                AssistChip(onClick = {}, label = { Text("~${mealPlan.estimatedWeeklyCostCad} $ CAD / sem.") })
-                AssistChip(onClick = onOpenGrocery, label = { Text("${mealPlan.groceryItems.size} articles Maxi") })
+                Text(if (uiState.isGeneratingMealPlan) "Génération..." else "Nouveau menu")
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Button(
+                onClick = onOpenGrocery,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                OutlinedButton(
-                    onClick = onGenerateMealPlan,
-                    enabled = !uiState.isGeneratingMealPlan,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(if (uiState.isGeneratingMealPlan) "Génération..." else "Nouveau menu")
-                }
-                Button(onClick = onOpenGrocery, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.padding(3.dp))
-                    Text("Liste Maxi")
-                }
+                Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(3.dp))
+                Text("Liste Maxi")
             }
         }
     }
@@ -496,50 +477,41 @@ private fun WeeklyMealPlanSubTab(
         )
 
         activeDay.meals.forEach { meal ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            MomentumCard(cornerRadius = 18.dp, contentPadding = 15.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "${meal.slotLabel.uppercase()} • ${meal.prepMinutes} min",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "${meal.yourCaloriesKcal} kcal • ${meal.yourProteinGrams}g P",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Text(meal.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "Toi : ${meal.yourPortionNote}",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "${meal.slotLabel.uppercase()} • ${meal.prepMinutes} min",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = meal.partnerPortionNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "${meal.yourCaloriesKcal} kcal • ${meal.yourProteinGrams}g P",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
                     )
-                    TextButton(
-                        onClick = { onQuickLogRecipe(meal.name, meal.yourCaloriesKcal, meal.yourProteinGrams) },
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("Logger dans mon budget")
-                    }
+                }
+                Text(meal.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Toi : ${meal.yourPortionNote}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    text = meal.partnerPortionNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { onQuickLogRecipe(meal.name, meal.yourCaloriesKcal, meal.yourProteinGrams) },
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Logger dans mon budget")
                 }
             }
         }
@@ -562,24 +534,19 @@ private fun MaxiGroceryListSubTab(
     var showAddItemDialog by remember { mutableStateOf(false) }
 
     if (mealPlan == null) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        MomentumCard(cornerRadius = 20.dp, contentPadding = 18.dp) {
+            Text("Génère d'abord ton menu 2 personnes", fontWeight = FontWeight.Bold)
+            Text(
+                text = "Ta liste d'épicerie consolidée par rayon Maxi sera créée automatiquement.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = onGenerateMealPlan,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Génère d'abord ton menu 2 personnes", fontWeight = FontWeight.Bold)
-                Text(
-                    text = "Ta liste d'épicerie consolidée par rayon Maxi sera créée automatiquement.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Button(onClick = onGenerateMealPlan, modifier = Modifier.fillMaxWidth()) {
-                    Text("Générer le menu + liste Maxi")
-                }
+                Text("Générer le menu + liste Maxi")
             }
         }
         return
@@ -589,46 +556,43 @@ private fun MaxiGroceryListSubTab(
     val totalCount = mealPlan.groceryItems.size
 
     // Maxi / PC Express Assistant Card
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
+    MomentumCard(
+        cornerRadius = 20.dp,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentPadding = 16.dp,
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Text(
+            text = "Assistant Commande Maxi (PC Express)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Text(
+            text = "Maxi/PC Express n'offre pas d'API de commande automatique silencieuse, mais tu peux toucher « Maxi » sur chaque article pour ouvrir la recherche directement sur maxi.ca / l'app PC Express, ajouter au panier en 1 tap (prix en magasin + points PC Optimum) et réserver ton ramassage.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Assistant Commande Maxi (PC Express)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Text(
-                text = "Maxi/PC Express n'offre pas d'API de commande automatique silencieuse, mais tu peux toucher « Maxi » sur chaque article pour ouvrir la recherche directement sur maxi.ca / l'app PC Express, ajouter au panier en 1 tap (prix en magasin + points PC Optimum) et réserver ton ramassage.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Button(
+                onClick = onOpenPcExpressApp,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Button(
-                    onClick = onOpenPcExpressApp,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.padding(3.dp))
-                    Text("Ouvrir Maxi")
-                }
-                OutlinedButton(
-                    onClick = { onShareGroceryList(CalorieBudgetUseCase.formatShareableGroceryList(mealPlan)) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.padding(3.dp))
-                    Text("Partager")
-                }
+                Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(3.dp))
+                Text("Ouvrir Maxi")
+            }
+            OutlinedButton(
+                onClick = { onShareGroceryList(CalorieBudgetUseCase.formatShareableGroceryList(mealPlan)) },
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(3.dp))
+                Text("Partager")
             }
         }
     }
@@ -646,7 +610,10 @@ private fun MaxiGroceryListSubTab(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = onUncheckAll) { Text("Tout décocher") }
-            OutlinedButton(onClick = { showAddItemDialog = true }) {
+            OutlinedButton(
+                onClick = { showAddItemDialog = true },
+                shape = RoundedCornerShape(999.dp),
+            ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text("Article")
             }
@@ -659,62 +626,53 @@ private fun MaxiGroceryListSubTab(
         .toSortedMap(compareBy { it.sortOrder })
 
     grouped.forEach { (category, items) ->
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = category.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-                HorizontalDivider()
-                items.forEach { item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Checkbox(
-                            checked = item.isChecked,
-                            onCheckedChange = { onToggleItem(item.id) },
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
-                                color = if (item.isChecked) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                            Text(
-                                text = item.quantityLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        AssistChip(
-                            onClick = { onOpenMaxiSearch(item.searchQueryForMaxi) },
-                            label = { Text("Maxi") },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                    contentDescription = "Chercher sur Maxi.ca",
-                                    modifier = Modifier.size(14.dp),
-                                )
+        MomentumCard(cornerRadius = 18.dp, contentPadding = 14.dp) {
+            Text(
+                text = category.label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            HorizontalDivider()
+            items.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Checkbox(
+                        checked = item.isChecked,
+                        onCheckedChange = { onToggleItem(item.id) },
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (item.isChecked) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
                             },
                         )
+                        Text(
+                            text = item.quantityLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                    AssistChip(
+                        onClick = { onOpenMaxiSearch(item.searchQueryForMaxi) },
+                        label = { Text("Maxi") },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = "Chercher sur Maxi.ca",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        },
+                    )
                 }
             }
         }

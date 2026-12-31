@@ -1,5 +1,6 @@
 package com.momentum.coach
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -7,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
@@ -43,6 +45,12 @@ class MainActivity : ComponentActivity() {
                 viewModel.refreshHealthAndSync()
             }
 
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission(),
+            ) { _ ->
+                // CoachingReminderWorker checks granted status automatically on next run
+            }
+
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshHealthAndSync()
             }
@@ -63,6 +71,9 @@ class MainActivity : ComponentActivity() {
                     onSyncHealthNow = viewModel::refreshHealthAndSync,
                     onOpenHealthConnectSettings = {
                         runCatching { startActivity(viewModel.createHealthConnectSettingsIntent()) }
+                    },
+                    onRequestNotificationPermission = {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     },
                     onGeneratePlan = { advanceWeek -> viewModel.generateWeeklyPlan(advanceWeek) },
                     onAdaptDay = viewModel::adaptWorkoutDay,

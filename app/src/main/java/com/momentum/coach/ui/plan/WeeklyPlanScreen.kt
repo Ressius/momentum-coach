@@ -25,8 +25,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +50,7 @@ import com.momentum.coach.domain.model.ExercisePrescription
 import com.momentum.coach.domain.model.TrainingEnvironment
 import com.momentum.coach.domain.model.WorkoutDay
 import com.momentum.coach.ui.MomentumUiState
+import com.momentum.coach.ui.components.MomentumCard
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -105,110 +104,95 @@ fun WeeklyPlanScreen(
         }
 
         if (plan == null) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+            MomentumCard(cornerRadius = 24.dp, contentPadding = 22.dp) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Crée ta première semaine adaptative",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Momentum va bâtir un plan sur 7 jours adapté à ton profil (${uiState.profile.sessionsPerWeek}x ${uiState.profile.sessionDurationMinutes} min), à tes lieux (Maison, Gym, Extérieur) et à tes données Health Connect.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = { onGeneratePlan(false) },
+                    enabled = !uiState.isGeneratingPlan,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "Crée ta première semaine adaptative",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Momentum va bâtir un plan sur 7 jours adapté à ton profil (${uiState.profile.sessionsPerWeek}x ${uiState.profile.sessionDurationMinutes} min), à tes lieux (Maison, Gym, Extérieur) et à tes données Health Connect.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(
-                        onClick = { onGeneratePlan(false) },
-                        enabled = !uiState.isGeneratingPlan,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                        Spacer(Modifier.padding(4.dp))
-                        Text(if (uiState.isGeneratingPlan) "Génération en cours..." else "Générer la Semaine 1")
-                    }
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                    Spacer(Modifier.padding(4.dp))
+                    Text(if (uiState.isGeneratingPlan) "Génération en cours..." else "Générer la Semaine 1")
                 }
             }
             return@Column
         }
 
         // Adaptation Summary Card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        MomentumCard(cornerRadius = 22.dp, contentPadding = 18.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = plan.themeTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    AssistChip(
-                        onClick = {},
-                        label = { Text("Sem. ${plan.weekNumber}") },
-                    )
-                }
-
                 Text(
-                    text = plan.adjustmentRationale,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = plan.themeTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
+                AssistChip(
+                    onClick = {},
+                    label = { Text("Sem. ${plan.weekNumber}") },
+                )
+            }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            Text(
+                text = plan.adjustmentRationale,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AssistChip(onClick = {}, label = { Text(plan.targetIntensityLevel) })
+                AssistChip(onClick = {}, label = { Text("${plan.recommendedDailySteps} pas/j") })
+                AssistChip(onClick = {}, label = { Text("~${plan.recommendedDailyCaloriesKcal} kcal/j") })
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onGeneratePlan(false) },
+                    enabled = !uiState.isGeneratingPlan,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    AssistChip(onClick = {}, label = { Text(plan.targetIntensityLevel) })
-                    AssistChip(onClick = {}, label = { Text("${plan.recommendedDailySteps} pas/j") })
-                    AssistChip(onClick = {}, label = { Text("~${plan.recommendedDailyCaloriesKcal} kcal/j") })
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.padding(3.dp))
+                    Text("Réajuster")
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Button(
+                    onClick = { onGeneratePlan(true) },
+                    enabled = !uiState.isGeneratingPlan,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    OutlinedButton(
-                        onClick = { onGeneratePlan(false) },
-                        enabled = !uiState.isGeneratingPlan,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.padding(3.dp))
-                        Text("Réajuster")
-                    }
-                    Button(
-                        onClick = { onGeneratePlan(true) },
-                        enabled = !uiState.isGeneratingPlan,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.padding(3.dp))
-                        Text("Sem. ${plan.weekNumber + 1}")
-                    }
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.padding(3.dp))
+                    Text("Sem. ${plan.weekNumber + 1}")
                 }
             }
         }
@@ -289,134 +273,128 @@ private fun WorkoutDayDetailCard(
     onAdaptClick: () -> Unit,
     onMarkCompleteClick: () -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    MomentumCard(cornerRadius = 22.dp, contentPadding = 18.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${day.dayName.uppercase()} • ${day.focusArea.uppercase()}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    Text(
-                        text = day.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (day.isCompleted) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Séance complétée",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AssistChip(
-                    onClick = onAdaptClick,
-                    leadingIcon = { Icon(Icons.Default.FitnessCenter, null, Modifier.size(16.dp)) },
-                    label = { Text(day.environment.label) },
-                )
-                AssistChip(
-                    onClick = {},
-                    leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(16.dp)) },
-                    label = { Text("${day.estimatedDurationMinutes} min") },
-                )
-                AssistChip(
-                    onClick = {},
-                    label = { Text("RPE cible ${day.intensityRpeTarget}/10") },
-                )
-            }
-
-            Text(
-                text = "Échauffement : ${day.warmupSummary}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider()
-
-            day.exercises.forEachIndexed { idx, exercise ->
-                ExerciseItemRow(index = idx + 1, exercise = exercise)
-                if (idx < day.exercises.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                }
-            }
-
-            HorizontalDivider()
-
-            Text(
-                text = "Retour au calme : ${day.cooldownSummary}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            if (day.isCompleted) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Séance validée • RPE ressenti : ${day.completedRpe ?: day.intensityRpeTarget}/10" +
-                        (day.completionNotes?.let { " — \"$it\"" }.orEmpty()),
+                    text = "${day.dayName.uppercase()} • ${day.focusArea.uppercase()}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = day.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-
-            if (!day.isRestDay && day.exercises.isNotEmpty()) {
-                Button(
-                    onClick = onStartGuidedClick,
-                    enabled = !isAdapting,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                ) {
-                    Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.padding(4.dp))
-                    Text("Démarrer la séance guidée")
-                }
+            if (day.isCompleted) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Séance complétée",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AssistChip(
+                onClick = onAdaptClick,
+                leadingIcon = { Icon(Icons.Default.FitnessCenter, null, Modifier.size(16.dp)) },
+                label = { Text(day.environment.label) },
+            )
+            AssistChip(
+                onClick = {},
+                leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(16.dp)) },
+                label = { Text("${day.estimatedDurationMinutes} min") },
+            )
+            AssistChip(
+                onClick = {},
+                label = { Text("RPE cible ${day.intensityRpeTarget}/10") },
+            )
+        }
+
+        Text(
+            text = "Échauffement : ${day.warmupSummary}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        HorizontalDivider()
+
+        day.exercises.forEachIndexed { idx, exercise ->
+            ExerciseItemRow(index = idx + 1, exercise = exercise)
+            if (idx < day.exercises.lastIndex) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
+        }
+
+        HorizontalDivider()
+
+        Text(
+            text = "Retour au calme : ${day.cooldownSummary}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        if (day.isCompleted) {
+            Text(
+                text = "Séance validée • RPE ressenti : ${day.completedRpe ?: day.intensityRpeTarget}/10" +
+                    (day.completionNotes?.let { " — \"$it\"" }.orEmpty()),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        if (!day.isRestDay && day.exercises.isNotEmpty()) {
+            Button(
+                onClick = onStartGuidedClick,
+                enabled = !isAdapting,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
             ) {
-                OutlinedButton(
-                    onClick = onAdaptClick,
-                    enabled = !isAdapting,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (isAdapting) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.padding(3.dp))
-                    Text(if (isAdapting) "Adaptation..." else "Adapter")
+                Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(4.dp))
+                Text("Démarrer la séance guidée")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onAdaptClick,
+                enabled = !isAdapting,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                if (isAdapting) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                OutlinedButton(
-                    onClick = onMarkCompleteClick,
-                    enabled = !isAdapting,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.padding(3.dp))
-                    Text(if (day.isCompleted) "Modifier RPE" else "Valider RPE")
-                }
+                Spacer(Modifier.padding(3.dp))
+                Text(if (isAdapting) "Adaptation..." else "Adapter")
+            }
+            OutlinedButton(
+                onClick = onMarkCompleteClick,
+                enabled = !isAdapting,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(3.dp))
+                Text(if (day.isCompleted) "Modifier RPE" else "Valider RPE")
             }
         }
     }

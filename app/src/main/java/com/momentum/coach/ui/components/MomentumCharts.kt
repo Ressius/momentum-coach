@@ -41,11 +41,12 @@ import com.momentum.coach.domain.usecase.WeightChartPoint
 import com.momentum.coach.ui.theme.MomentumAmber
 import com.momentum.coach.ui.theme.MomentumBorder
 import com.momentum.coach.ui.theme.MomentumCoral
-import com.momentum.coach.ui.theme.MomentumEmerald
-import com.momentum.coach.ui.theme.MomentumTeal
+import com.momentum.coach.ui.theme.MomentumMauve
+import com.momentum.coach.ui.theme.MomentumMauveSoft
+import com.momentum.coach.ui.theme.MomentumTurquoise
 
 /**
- * Signature executive-dark OLED card with subtle 1dp slate border from the Momentum Design System.
+ * Signature executive-dark OLED card with subtle 1dp indigo-slate border from the Momentum Design System.
  */
 @Composable
 fun MomentumCard(
@@ -72,7 +73,7 @@ fun MomentumCard(
 }
 
 /**
- * Glowing circular recovery ring inspired by the Momentum OLED design concept.
+ * Glowing circular recovery ring in Momentum's Turquoise -> Mauve gradient palette.
  */
 @Composable
 fun RecoveryScoreRing(
@@ -84,8 +85,8 @@ fun RecoveryScoreRing(
     val clamped = score.coerceIn(0, 100)
     val sweepAngle = (clamped / 100f) * 360f
     val (startColor, endColor) = when (status) {
-        RecoveryStatus.OPTIMAL -> MomentumEmerald to MomentumTeal
-        RecoveryStatus.MODERATE -> MomentumAmber to MomentumEmerald
+        RecoveryStatus.OPTIMAL -> MomentumTurquoise to MomentumMauve
+        RecoveryStatus.MODERATE -> MomentumAmber to MomentumMauveSoft
         RecoveryStatus.LOW -> MomentumCoral to MomentumAmber
     }
 
@@ -98,7 +99,6 @@ fun RecoveryScoreRing(
             val inset = strokePx / 2f
             val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
 
-            // Subtle dark track
             drawArc(
                 color = MomentumBorder,
                 startAngle = 0f,
@@ -109,7 +109,6 @@ fun RecoveryScoreRing(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),
             )
 
-            // Active gradient arc
             drawArc(
                 brush = Brush.sweepGradient(
                     colors = listOf(startColor, endColor, startColor),
@@ -140,8 +139,8 @@ fun RecoveryScoreRing(
 }
 
 /**
- * Smooth OLED area-line chart displaying 7-day rolling weight trend, raw scale readings,
- * and a dashed reference line toward the next 2027 milestone.
+ * Smooth OLED area-line chart displaying 7-day rolling weight trend in Turquoise -> Mauve,
+ * raw scale points, and a dashed reference line toward the next 2027 milestone.
  */
 @Composable
 fun WeightTrendChart(
@@ -157,13 +156,12 @@ fun WeightTrendChart(
     val minData = minOf(values.min(), rawValues.min())
     val maxData = maxOf(values.max(), rawValues.max())
 
-    // Show milestone line inside chart bounds when reasonably close, otherwise anchor softly at bottom
-    val showMilestoneInside = milestoneWeightLbs != null &&
-        milestoneWeightLbs >= (minData - 15.0) &&
-        milestoneWeightLbs <= (maxData + 5.0)
+    val milestoneInsideValue = milestoneWeightLbs?.takeIf { target ->
+        target >= (minData - 15.0) && target <= (maxData + 5.0)
+    }
 
-    val yMin = (minOf(minData, if (showMilestoneInside && milestoneWeightLbs != null) milestoneWeightLbs else minData) - 1.5)
-    val yMax = (maxData + 1.5)
+    val yMin = minOf(minData, milestoneInsideValue ?: minData) - 1.5
+    val yMax = maxData + 1.5
     val ySpan = (yMax - yMin).coerceAtLeast(3.0)
 
     Column(
@@ -186,7 +184,6 @@ fun WeightTrendChart(
                 return padTop + plotHeight * (1f - norm)
             }
 
-            // Horizontal subtle gridlines
             for (i in 0..2) {
                 val gy = padTop + plotHeight * (i / 2f)
                 drawLine(
@@ -197,11 +194,10 @@ fun WeightTrendChart(
                 )
             }
 
-            // Dashed 2027 milestone reference line
             if (milestoneWeightLbs != null) {
-                val targetY = if (showMilestoneInside) yFor(milestoneWeightLbs) else (h - padBottom)
+                val targetY = if (milestoneInsideValue != null) yFor(milestoneInsideValue) else (h - padBottom)
                 drawLine(
-                    color = MomentumTeal.copy(alpha = 0.65f),
+                    color = MomentumMauveSoft.copy(alpha = 0.72f),
                     start = Offset(0f, targetY),
                     end = Offset(w, targetY),
                     strokeWidth = 1.5.dp.toPx(),
@@ -237,8 +233,8 @@ fun WeightTrendChart(
                     path = fillPath,
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            MomentumEmerald.copy(alpha = 0.34f),
-                            MomentumTeal.copy(alpha = 0.08f),
+                            MomentumTurquoise.copy(alpha = 0.34f),
+                            MomentumMauve.copy(alpha = 0.12f),
                             Color.Transparent,
                         ),
                         startY = padTop,
@@ -248,7 +244,7 @@ fun WeightTrendChart(
 
                 drawPath(
                     path = linePath,
-                    brush = Brush.horizontalGradient(listOf(MomentumEmerald, MomentumTeal)),
+                    brush = Brush.horizontalGradient(listOf(MomentumTurquoise, MomentumMauve)),
                     style = Stroke(
                         width = 3.dp.toPx(),
                         cap = StrokeCap.Round,
@@ -257,29 +253,27 @@ fun WeightTrendChart(
                 )
             }
 
-            // Raw smart-scale dots + highlighted rolling points
             points.forEachIndexed { idx, pt ->
                 val x = coords[idx].x
                 val rawY = yFor(pt.rawWeightLbs)
                 drawCircle(
-                    color = MomentumTeal.copy(alpha = 0.45f),
+                    color = MomentumMauveSoft.copy(alpha = 0.48f),
                     radius = 2.5.dp.toPx(),
                     center = Offset(x, rawY),
                 )
             }
 
             if (coords.size <= 14) {
-                coords.forEach { pt ->
-                    drawCircle(color = MomentumEmerald, radius = 4.dp.toPx(), center = pt)
+                coords.forEachIndexed { idx, pt ->
+                    val nodeColor = if (idx == coords.lastIndex) MomentumMauveSoft else MomentumTurquoise
+                    drawCircle(color = nodeColor, radius = 4.dp.toPx(), center = pt)
                 }
             } else {
-                // Highlight first and latest node on 30d/90d series
-                drawCircle(color = MomentumEmerald, radius = 4.5.dp.toPx(), center = coords.first())
-                drawCircle(color = MomentumTeal, radius = 5.5.dp.toPx(), center = coords.last())
+                drawCircle(color = MomentumTurquoise, radius = 4.5.dp.toPx(), center = coords.first())
+                drawCircle(color = MomentumMauveSoft, radius = 5.5.dp.toPx(), center = coords.last())
             }
         }
 
-        // Clean Axis Footer
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -293,7 +287,7 @@ fun WeightTrendChart(
                 Text(
                     text = "Prochain palier : ${MilestoneCalculator.formatWeightInt(target, unit)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MomentumTeal,
+                    color = MomentumMauveSoft,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -307,14 +301,14 @@ fun WeightTrendChart(
 }
 
 /**
- * Clean rounded-bar histogram for daily steps, calories burned, or sleep hours.
+ * Clean rounded-bar histogram in Turquoise -> Mauve for daily steps, calories burned, or sleep hours.
  */
 @Composable
 fun DailyMetricBarChart(
     bars: List<DailyBarPoint>,
     targetValue: Float?,
-    barStartColor: Color = MomentumEmerald,
-    barEndColor: Color = MomentumTeal,
+    barStartColor: Color = MomentumTurquoise,
+    barEndColor: Color = MomentumMauve,
     modifier: Modifier = Modifier,
 ) {
     if (bars.isEmpty()) return
@@ -336,11 +330,10 @@ fun DailyMetricBarChart(
             val slotW = w / bars.size.coerceAtLeast(1)
             val barW = (slotW * 0.56f).coerceIn(6.dp.toPx(), 22.dp.toPx())
 
-            // Target dashed guide line
             if (targetValue != null && targetValue > 0f) {
                 val ty = h * (1f - (targetValue / yMax).coerceIn(0f, 1f))
                 drawLine(
-                    color = barEndColor.copy(alpha = 0.55f),
+                    color = barEndColor.copy(alpha = 0.6f),
                     start = Offset(0f, ty),
                     end = Offset(w, ty),
                     strokeWidth = 1.2.dp.toPx(),
@@ -376,7 +369,6 @@ fun DailyMetricBarChart(
             }
         }
 
-        // Sparse date labels so x-axis stays crisp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -396,7 +388,7 @@ fun DailyMetricBarChart(
             Text(
                 text = "Auj.",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
+                color = MomentumTurquoise,
                 fontWeight = FontWeight.SemiBold,
             )
         }

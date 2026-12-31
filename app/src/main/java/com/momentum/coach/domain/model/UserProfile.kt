@@ -78,6 +78,8 @@ data class UserProfile(
     val jointConstraints: Set<JointConstraint> = emptySet(),
     val preferredUnit: WeightUnit = WeightUnit.LBS,
     val useDynamicColor: Boolean = false,
+    val weeklyReviewReminderEnabled: Boolean = true,
+    val dailyWorkoutReminderEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val updatedAtEpochMillis: Long = System.currentTimeMillis(),
 )

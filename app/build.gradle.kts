@@ -18,8 +18,8 @@ android {
         applicationId = "com.momentum.coach"
         minSdk = 34
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0-phase5"
+        versionCode = 6
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(

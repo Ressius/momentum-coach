@@ -8,6 +8,7 @@ import com.momentum.coach.data.repository.HealthDataRepository
 import com.momentum.coach.data.repository.NutritionRepository
 import com.momentum.coach.data.repository.TrainingPlanRepository
 import com.momentum.coach.data.repository.UserProfileRepository
+import com.momentum.coach.worker.CoachingReminderWorker
 import com.momentum.coach.worker.HealthSyncWorker
 
 class AppContainer(application: Application) {
@@ -54,5 +55,6 @@ class MomentumApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         HealthSyncWorker.schedulePeriodicSync(this)
+        CoachingReminderWorker.schedulePeriodicReminders(this)
     }
 }

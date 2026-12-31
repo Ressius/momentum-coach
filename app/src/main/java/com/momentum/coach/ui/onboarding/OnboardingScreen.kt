@@ -1,5 +1,6 @@
 package com.momentum.coach.ui.onboarding
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,6 +47,9 @@ import com.momentum.coach.domain.model.ProgressionStyle
 import com.momentum.coach.domain.model.TrainingEnvironment
 import com.momentum.coach.domain.model.UserProfile
 import com.momentum.coach.domain.usecase.MilestoneCalculator
+import com.momentum.coach.ui.components.MomentumCard
+import com.momentum.coach.ui.theme.MomentumBorder
+import com.momentum.coach.ui.theme.MomentumTurquoise
 import kotlin.math.roundToInt
 
 @Composable
@@ -69,6 +73,7 @@ fun OnboardingScreen(
                 if (step > 0) {
                     OutlinedButton(
                         onClick = { step -= 1 },
+                        shape = RoundedCornerShape(999.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
@@ -86,6 +91,7 @@ fun OnboardingScreen(
                             onFinish(draft)
                         }
                     },
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .weight(1.4f)
                         .height(52.dp),
@@ -187,116 +193,100 @@ private fun StepBiometricsAndMilestones(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Poids actuel", fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = MilestoneCalculator.formatWeight(draft.currentWeightLbs, draft.preferredUnit),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Slider(
-                value = draft.currentWeightLbs.toFloat(),
-                onValueChange = { value ->
-                    val rounded = (value * 2).roundToInt() / 2.0
-                    onChange(draft.copy(startWeightLbs = rounded, currentWeightLbs = rounded))
-                },
-                valueRange = 160f..360f,
-            )
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Taille", fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = MilestoneCalculator.formatHeight(draft.heightInches),
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Slider(
-                value = draft.heightInches.toFloat(),
-                onValueChange = { onChange(draft.copy(heightInches = it.roundToInt())) },
-                valueRange = 60f..80f,
-                steps = 19,
-            )
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Rythme visé", fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = String.format("%.1f lb / semaine", trajectory.safeWeeklyRateLbs),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Slider(
-                value = draft.weeklyLossRateLbs.toFloat(),
-                onValueChange = {
-                    val stepVal = (it * 10).roundToInt() / 10.0
-                    onChange(draft.copy(weeklyLossRateLbs = stepVal))
-                },
-                valueRange = 0.8f..2.0f,
-                steps = 11,
-            )
+    MomentumCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Poids actuel", fontWeight = FontWeight.SemiBold)
             Text(
-                text = "Déficit conseillé : ~${trajectory.recommendedDailyDeficitKcal} kcal/jour (plancher sécurité ${trajectory.minimumDailyCaloriesFloorKcal} kcal/j)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = "Paliers envisageables pour 2027",
-                style = MaterialTheme.typography.titleMedium,
+                text = MilestoneCalculator.formatWeight(draft.currentWeightLbs, draft.preferredUnit),
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
             )
-            trajectory.milestones.forEach { milestone ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(milestone.title, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = milestone.estimatedDateLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        text = MilestoneCalculator.formatWeightInt(milestone.targetWeightLbs, draft.preferredUnit),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
+        }
+        Slider(
+            value = draft.currentWeightLbs.toFloat(),
+            onValueChange = { value ->
+                val rounded = (value * 2).roundToInt() / 2.0
+                onChange(draft.copy(startWeightLbs = rounded, currentWeightLbs = rounded))
+            },
+            valueRange = 160f..360f,
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Taille", fontWeight = FontWeight.SemiBold)
             Text(
-                text = "Zone santé long terme pour ${MilestoneCalculator.formatHeight(draft.heightInches)} : ${trajectory.healthyZoneMinLbs} – ${trajectory.healthyZoneMaxLbs} lb (selon ta masse musculaire).",
-                style = MaterialTheme.typography.bodySmall,
+                text = MilestoneCalculator.formatHeight(draft.heightInches),
                 color = MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Bold,
             )
         }
+        Slider(
+            value = draft.heightInches.toFloat(),
+            onValueChange = { onChange(draft.copy(heightInches = it.roundToInt())) },
+            valueRange = 60f..80f,
+            steps = 19,
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Rythme visé", fontWeight = FontWeight.SemiBold)
+            Text(
+                text = String.format("%.1f lb / semaine", trajectory.safeWeeklyRateLbs),
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Slider(
+            value = draft.weeklyLossRateLbs.toFloat(),
+            onValueChange = {
+                val stepVal = (it * 10).roundToInt() / 10.0
+                onChange(draft.copy(weeklyLossRateLbs = stepVal))
+            },
+            valueRange = 0.8f..2.0f,
+            steps = 11,
+        )
+        Text(
+            text = "Déficit conseillé : ~${trajectory.recommendedDailyDeficitKcal} kcal/jour (plancher sécurité ${trajectory.minimumDailyCaloriesFloorKcal} kcal/j)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    MomentumCard(
+        cornerRadius = 20.dp,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentPadding = 16.dp,
+    ) {
+        Text(
+            text = "Paliers envisageables pour 2027",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        trajectory.milestones.forEach { milestone ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(milestone.title, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = milestone.estimatedDateLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = MilestoneCalculator.formatWeightInt(milestone.targetWeightLbs, draft.preferredUnit),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Text(
+            text = "Zone santé long terme pour ${MilestoneCalculator.formatHeight(draft.heightInches)} : ${trajectory.healthyZoneMinLbs} – ${trajectory.healthyZoneMaxLbs} lb (selon ta masse musculaire).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
     }
 }
 
@@ -402,49 +392,39 @@ private fun StepCadenceAndProgression(
         fontWeight = FontWeight.Bold,
     )
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Séances par semaine", fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = "${draft.sessionsPerWeek} jours / sem.",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Slider(
-                value = draft.sessionsPerWeek.toFloat(),
-                onValueChange = { onChange(draft.copy(sessionsPerWeek = it.roundToInt())) },
-                valueRange = 2f..6f,
-                steps = 3,
-            )
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Durée cible par séance", fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = "${draft.sessionDurationMinutes} min",
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Slider(
-                value = draft.sessionDurationMinutes.toFloat(),
-                onValueChange = {
-                    val stepped = ((it / 5f).roundToInt() * 5).coerceIn(20, 90)
-                    onChange(draft.copy(sessionDurationMinutes = stepped))
-                },
-                valueRange = 20f..75f,
-                steps = 10,
+    MomentumCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Séances par semaine", fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "${draft.sessionsPerWeek} jours / sem.",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
             )
         }
+        Slider(
+            value = draft.sessionsPerWeek.toFloat(),
+            onValueChange = { onChange(draft.copy(sessionsPerWeek = it.roundToInt())) },
+            valueRange = 2f..6f,
+            steps = 3,
+        )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Durée cible par séance", fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "${draft.sessionDurationMinutes} min",
+                color = MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Slider(
+            value = draft.sessionDurationMinutes.toFloat(),
+            onValueChange = {
+                val stepped = ((it / 5f).roundToInt() * 5).coerceIn(20, 90)
+                onChange(draft.copy(sessionDurationMinutes = stepped))
+            },
+            valueRange = 20f..75f,
+            steps = 10,
+        )
     }
 
     Text(
@@ -463,6 +443,7 @@ private fun StepCadenceAndProgression(
                     MaterialTheme.colorScheme.surfaceContainer
                 },
             ),
+            border = BorderStroke(1.dp, if (selected) MomentumTurquoise else MomentumBorder),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -489,21 +470,19 @@ private fun StepCadenceAndProgression(
         }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
+    MomentumCard(
+        cornerRadius = 16.dp,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentPadding = 14.dp,
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Résumé prêt pour Gemini & Health Connect", fontWeight = FontWeight.Bold)
-            Text(
-                text = "• Départ : ${MilestoneCalculator.formatWeight(draft.currentWeightLbs, draft.preferredUnit)} (${MilestoneCalculator.formatHeight(draft.heightInches)})\n" +
-                    "• Cap 2027 envisagé : ${MilestoneCalculator.formatWeightInt(trajectory.projectedEnd2027WeightLbs, draft.preferredUnit)}\n" +
-                    "• Plan : ${draft.sessionsPerWeek}x ${draft.sessionDurationMinutes} min / semaine\n" +
-                    "• Déficit cible : ~${trajectory.recommendedDailyDeficitKcal} kcal/j (ajusté via Pixel Watch)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text("Résumé prêt pour Gemini & Health Connect", fontWeight = FontWeight.Bold)
+        Text(
+            text = "• Départ : ${MilestoneCalculator.formatWeight(draft.currentWeightLbs, draft.preferredUnit)} (${MilestoneCalculator.formatHeight(draft.heightInches)})\n" +
+                "• Cap 2027 envisagé : ${MilestoneCalculator.formatWeightInt(trajectory.projectedEnd2027WeightLbs, draft.preferredUnit)}\n" +
+                "• Plan : ${draft.sessionsPerWeek}x ${draft.sessionDurationMinutes} min / semaine\n" +
+                "• Déficit cible : ~${trajectory.recommendedDailyDeficitKcal} kcal/j (ajusté via Pixel Watch)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

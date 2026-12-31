@@ -71,8 +71,9 @@ import com.momentum.coach.ui.components.RecoveryScoreRing
 import com.momentum.coach.ui.components.WeightTrendChart
 import com.momentum.coach.ui.theme.MomentumAmber
 import com.momentum.coach.ui.theme.MomentumCoral
-import com.momentum.coach.ui.theme.MomentumEmerald
-import com.momentum.coach.ui.theme.MomentumTeal
+import com.momentum.coach.ui.theme.MomentumMauve
+import com.momentum.coach.ui.theme.MomentumMauveSoft
+import com.momentum.coach.ui.theme.MomentumTurquoise
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -153,7 +154,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "Synchroniser Health Connect",
-                                tint = MomentumTeal,
+                                tint = MomentumMauveSoft,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -202,7 +203,7 @@ fun HomeScreen(
                         ),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MomentumEmerald,
+                        color = MomentumTurquoise,
                     )
                     health.rolling7DayWeightLbs?.let { avg7 ->
                         val trendSuffix = health.weeklyWeightTrendLbs?.let { trend ->
@@ -212,7 +213,7 @@ fun HomeScreen(
                         Text(
                             text = "Moy. 7j : ${MilestoneCalculator.formatWeight(avg7, profile.preferredUnit)}$trendSuffix",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MomentumTeal,
+                            color = MomentumMauveSoft,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -254,7 +255,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp),
-                color = MomentumEmerald,
+                color = MomentumTurquoise,
             )
 
             Row(
@@ -270,7 +271,7 @@ fun HomeScreen(
                     text = "Cap ${profile.targetYear} : ${MilestoneCalculator.formatWeightInt(trajectory.projectedEnd2027WeightLbs, profile.preferredUnit)}",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MomentumTeal,
+                    color = MomentumMauveSoft,
                 )
             }
         }
@@ -325,7 +326,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val recoveryColor = when (health.recoveryStatus) {
-                RecoveryStatus.OPTIMAL -> MomentumEmerald
+                RecoveryStatus.OPTIMAL -> MomentumTurquoise
                 RecoveryStatus.MODERATE -> MomentumAmber
                 RecoveryStatus.LOW -> MomentumCoral
             }
@@ -389,7 +390,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
                             contentDescription = null,
-                            tint = MomentumTeal,
+                            tint = MomentumMauveSoft,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
@@ -409,7 +410,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp),
-                        color = MomentumEmerald,
+                        color = MomentumTurquoise,
                     )
                     Text(
                         text = "Objectif ${formatCount(dailyStepGoal.toLong())}",
@@ -449,7 +450,7 @@ fun HomeScreen(
                     Text(
                         text = "Budget : ${uiState.calorieBudget.dailyCalorieBudgetKcal} kcal/j",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MomentumTeal,
+                        color = MomentumMauveSoft,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -471,13 +472,13 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = MomentumEmerald,
+                            tint = MomentumTurquoise,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = if (todayWorkout != null) "SÉANCE DU JOUR • ${todayWorkout.dayName.uppercase()}" else "PLAN ADAPTATIF GEMINI",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MomentumTeal,
+                            color = MomentumMauveSoft,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -556,8 +557,8 @@ fun HomeScreen(
                     DailyMetricBarChart(
                         bars = chartsState.stepBars,
                         targetValue = dailyStepGoal.toFloat(),
-                        barStartColor = MomentumEmerald,
-                        barEndColor = MomentumTeal,
+                        barStartColor = MomentumTurquoise,
+                        barEndColor = MomentumMauveSoft,
                     )
                     Text(
                         text = "Moyenne 7 jours : ${formatCount(health.avg7DaySteps)} pas/j • Cible : ${formatCount(dailyStepGoal.toLong())}",
@@ -570,7 +571,7 @@ fun HomeScreen(
                         bars = chartsState.calorieBars,
                         targetValue = health.avg7DayTotalCaloriesKcal.takeIf { it > 0 }?.toFloat(),
                         barStartColor = MomentumAmber,
-                        barEndColor = MomentumEmerald,
+                        barEndColor = MomentumMauve,
                     )
                     Text(
                         text = "TDEE moyen 7 jours : ${if (health.avg7DayTotalCaloriesKcal > 0) "${health.avg7DayTotalCaloriesKcal} kcal/j" else "en attente synchro montre"}",
@@ -582,8 +583,8 @@ fun HomeScreen(
                     DailyMetricBarChart(
                         bars = chartsState.sleepHoursBars,
                         targetValue = 7.5f,
-                        barStartColor = MomentumTeal,
-                        barEndColor = MomentumEmerald,
+                        barStartColor = MomentumMauveSoft,
+                        barEndColor = MomentumTurquoise,
                     )
                     Text(
                         text = "Sommeil moyen 7 jours : ${ComputeHealthSummaryUseCase.formatSleepDuration(health.avg7DaySleepMinutes)} • Cible : 7h 30m",
@@ -637,7 +638,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = if (milestone.isReached) MomentumEmerald else MaterialTheme.colorScheme.outline,
+                            tint = if (milestone.isReached) MomentumTurquoise else MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(20.dp),
                         )
                         Column {
@@ -653,14 +654,14 @@ fun HomeScreen(
                         text = MilestoneCalculator.formatWeightInt(milestone.targetWeightLbs, profile.preferredUnit),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MomentumEmerald,
+                        color = MomentumTurquoise,
                     )
                 }
             }
             Text(
                 text = "Zone santé long terme (${MilestoneCalculator.formatHeight(profile.heightInches)}) : ${trajectory.healthyZoneMinLbs}–${trajectory.healthyZoneMaxLbs} lb",
                 style = MaterialTheme.typography.labelSmall,
-                color = MomentumTeal,
+                color = MomentumMauveSoft,
             )
         }
 
@@ -676,7 +677,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(Icons.Default.Restaurant, contentDescription = null, tint = MomentumEmerald)
+                    Icon(Icons.Default.Restaurant, contentDescription = null, tint = MomentumTurquoise)
                     Column {
                         Text(
                             text = "Repas 2 pers. & Épicerie Maxi",
@@ -686,7 +687,7 @@ fun HomeScreen(
                         Text(
                             text = "${uiState.calorieBudget.consumedCaloriesKcal}/${uiState.calorieBudget.dailyCalorieBudgetKcal} kcal • ${uiState.calorieBudget.consumedProteinGrams}/${uiState.calorieBudget.dailyProteinTargetGrams}g P",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MomentumTeal,
+                            color = MomentumMauveSoft,
                         )
                     }
                 }
@@ -718,7 +719,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.FitnessCenter,
                                 contentDescription = null,
-                                tint = MomentumEmerald,
+                                tint = MomentumTurquoise,
                                 modifier = Modifier.size(18.dp),
                             )
                             Column {
@@ -734,7 +735,7 @@ fun HomeScreen(
                             text = "${session.durationMinutes} min",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MomentumTeal,
+                            color = MomentumMauveSoft,
                         )
                     }
                 }
@@ -761,7 +762,7 @@ fun HomeScreen(
                         text = MilestoneCalculator.formatWeight(tempWeight, profile.preferredUnit),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MomentumEmerald,
+                        color = MomentumTurquoise,
                     )
                     Slider(
                         value = tempWeight.toFloat(),
@@ -785,6 +786,7 @@ fun HomeScreen(
                         onRecordManualWeight(tempWeight)
                         showWeightDialog = false
                     },
+                    shape = RoundedCornerShape(999.dp),
                 ) {
                     Text("Sauvegarder")
                 }
@@ -818,7 +820,7 @@ private fun ConsistencyPill(
             text = value,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = MomentumEmerald,
+            color = MomentumTurquoise,
         )
     }
 }

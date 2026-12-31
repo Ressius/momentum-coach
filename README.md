@@ -29,10 +29,13 @@
   - Plan de repas hebdomadaire pour **2 personnes (Toi + Conjointe)** généré par Gemini (`gemini-helium`) ou hors-ligne avec portions distinctes pour un seul plat cuisiné
   - Liste d'épicerie consolidée par rayon avec **Assistant Maxi / PC Express** (recherche 1-clic `maxi.ca`, ouverture directe PC Express et partage à ta conjointe)
 - [x] **Phase 5 — Graphiques & Tableau de bord complet 2027 (Design OLED Bento)**
-  - Refonte visuelle *Executive Dark Performance* pour Pixel 10 : cartes ardoise avec bordure fine `1 dp`, boutons pilules émeraude et grille Bento asymétrique
-  - Courbe de poids OLED (`WeightTrendChart`) avec moyenne mobile 7 jours, dégradé émeraude→cyan, sélecteur `7j / 14j / 30j / 90j` et ligne pointillée du prochain palier 2027
+  - Refonte visuelle *Executive Dark Performance* pour Pixel 10 : cartes obsidienne/ardoise (`#131B30`) avec bordure fine `1 dp` (`#283558`), boutons pilules **Turquoise (`#00D4E6`) & Mauve (`#A855F7`)** et grille Bento asymétrique
+  - Courbe de poids OLED (`WeightTrendChart`) avec moyenne mobile 7 jours, dégradé turquoise→mauve, sélecteur `7j / 14j / 30j / 90j` et ligne pointillée du prochain palier 2027
   - Anneau circulaire de récupération (`RecoveryScoreRing`), histogrammes interactifs **Pas / Calories / Sommeil** (`DailyMetricBarChart`) et suivi de constance bienveillante (jours actifs / 14j, série active et estimation en semaines vers le prochain palier)
-- [ ] **Phase 6 — Finitions Pixel 10, Rappels intelligents & Release**
+- [x] **Phase 6 — Finitions Pixel 10, Rappels intelligents & Release `v1.0.0`**
+  - Nouveau logo adaptatif **Turquoise & Mauve** + *Splash Screen* natif Android 16 (`themes.xml`)
+  - Vague 2 du design system : unification `MomentumCard` + boutons pilules sur **tous les écrans** (Plan, Alimentation, Coach, Onboarding, Réglages), barre de navigation OLED dédiée et transitions fluides `Crossfade`
+  - Rappels locaux intelligents via `WorkManager` (`CoachingReminderWorker` + `ReminderDecisionUseCase`) : bilan hebdomadaire du dimanche soir et rappel doux de séance (avec permission `POST_NOTIFICATIONS` gérée dans les réglages)
 
 ## Compiler l'APK localement
 
