@@ -143,13 +143,14 @@ class HealthConnectManager(private val context: Context) {
         val startLocalDateTime = startDate.atStartOfDay()
         val endLocalDateTime = LocalDateTime.now(zone).plusSeconds(1)
 
-        // 1. Weights (smart scale + manual)
+        // 1. Weights (smart scale + manual — read up to 90 days for longitudinal 2027 charts)
+        val weightStartInstant = today.minusDays(89).atStartOfDay(zone).toInstant()
         val weightSamples = if (HealthPermission.getReadPermission(WeightRecord::class) in granted) {
             runCatching {
                 client.readRecords(
                     ReadRecordsRequest(
                         recordType = WeightRecord::class,
-                        timeRangeFilter = TimeRangeFilter.between(startInstant, endInstant),
+                        timeRangeFilter = TimeRangeFilter.between(weightStartInstant, endInstant),
                     ),
                 ).records.map { rec ->
                     val epoch = rec.time.toEpochMilli()

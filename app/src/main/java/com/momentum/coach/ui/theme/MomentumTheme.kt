@@ -9,13 +9,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 val MomentumObsidian = Color(0xFF0B1320)
-val MomentumSurface = Color(0xFF121D2E)
-val MomentumSurfaceVariant = Color(0xFF1A2840)
+val MomentumSurface = Color(0xFF131F33)
+val MomentumSurfaceVariant = Color(0xFF1A2942)
+val MomentumBorder = Color(0xFF243652)
 val MomentumEmerald = Color(0xFF10E5A1)
 val MomentumTeal = Color(0xFF00C8D7)
 val MomentumAmber = Color(0xFFFFB74D)
+val MomentumCoral = Color(0xFFFF6B6B)
 val MomentumTextPrimary = Color(0xFFF3F7FC)
-val MomentumTextSecondary = Color(0xFFA7B7CE)
+val MomentumTextSecondary = Color(0xFF9BB0CC)
 
 private val MomentumDarkColorScheme = darkColorScheme(
     primary = MomentumEmerald,
@@ -35,7 +37,7 @@ private val MomentumDarkColorScheme = darkColorScheme(
     onSurfaceVariant = MomentumTextSecondary,
     surfaceContainer = MomentumSurface,
     surfaceContainerHigh = MomentumSurfaceVariant,
-    outline = Color(0xFF2E405B),
+    outline = MomentumBorder,
 )
 
 @Composable

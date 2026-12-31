@@ -2,10 +2,10 @@ package com.momentum.coach.ui.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,50 +25,61 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.momentum.coach.domain.model.HealthConnectAvailability
 import com.momentum.coach.domain.model.RecoveryStatus
 import com.momentum.coach.domain.model.WorkoutDay
+import com.momentum.coach.domain.usecase.ChartTimeRange
 import com.momentum.coach.domain.usecase.ComputeHealthSummaryUseCase
 import com.momentum.coach.domain.usecase.MilestoneCalculator
+import com.momentum.coach.domain.usecase.ProgressAnalyticsUseCase
 import com.momentum.coach.ui.MomentumUiState
+import com.momentum.coach.ui.components.DailyMetricBarChart
+import com.momentum.coach.ui.components.MomentumCard
+import com.momentum.coach.ui.components.RecoveryScoreRing
+import com.momentum.coach.ui.components.WeightTrendChart
 import com.momentum.coach.ui.theme.MomentumAmber
+import com.momentum.coach.ui.theme.MomentumCoral
 import com.momentum.coach.ui.theme.MomentumEmerald
 import com.momentum.coach.ui.theme.MomentumTeal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     uiState: MomentumUiState,
@@ -86,214 +97,614 @@ fun HomeScreen(
     val trajectory = uiState.trajectory
     val health = uiState.healthSummary
     val perms = uiState.healthPermissions
+
     var showWeightDialog by remember { mutableStateOf(false) }
+    var selectedRangeIndex by rememberSaveable { mutableIntStateOf(1) } // Default 14j
+    var selectedHistogramTab by rememberSaveable { mutableIntStateOf(0) } // 0=Pas, 1=Calories, 2=Sommeil
+
+    val selectedRange = ChartTimeRange.entries[selectedRangeIndex.coerceIn(0, ChartTimeRange.entries.lastIndex)]
+    val chartsState = remember(profile, health, selectedRange) {
+        ProgressAnalyticsUseCase.buildChartsState(
+            profile = profile,
+            health = health,
+            range = selectedRange,
+        )
+    }
+
+    val nextMilestone = trajectory.milestones.firstOrNull { !it.isReached } ?: trajectory.milestones.lastOrNull()
+    val dailyStepGoal = uiState.activePlan?.recommendedDailySteps ?: 8500
+    val todayDayIndex = remember { LocalDate.now().dayOfWeek.value }
+    val todayWorkout = uiState.activePlan?.days?.find { it.dayIndex == todayDayIndex }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Greeting & Cloud Status
+        // Level 1 Header: Greeting + Clean Pill Status Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Bonjour ${profile.displayName}",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Cap santé ${profile.targetYear} • ${MilestoneCalculator.formatHeight(profile.heightInches)}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Momentum • ${MilestoneCalculator.formatHeight(profile.heightInches)}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            AssistChip(
-                onClick = onOpenSettings,
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (uiState.firebaseState.isConfigured) {
-                            Icons.Default.CloudDone
-                        } else {
-                            Icons.Default.CloudOff
-                        },
-                        contentDescription = null,
-                    )
-                },
-                label = {
-                    Text(if (uiState.firebaseState.isConfigured) "Firebase" else "Local")
-                },
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (perms.hasCorePermissions) {
+                    if (uiState.isSyncingHealth) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = onSyncHealthNow, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Synchroniser Health Connect",
+                                tint = MomentumTeal,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+                AssistChip(
+                    onClick = onOpenSettings,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (uiState.firebaseState.isConfigured) {
+                                Icons.Default.CloudDone
+                            } else {
+                                Icons.Default.CloudOff
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(if (uiState.firebaseState.isConfigured) "Cloud" else "Local") },
+                )
+            }
         }
 
-        // Hero Card: Current Weight, 7-day Rolling Average & 2027 Trajectory
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth(),
+        // Level 1 Hero Card: Current Weight + Glowing 7d Rolling Curve + Range Switcher
+        MomentumCard(cornerRadius = 24.dp, contentPadding = 18.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (health.latestWeightSource != null) {
+                            "POIDS ACTUEL • ${health.latestWeightSource.uppercase()}"
+                        } else {
+                            "POIDS ACTUEL"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = MilestoneCalculator.formatWeight(
+                            trajectory.currentWeightLbs,
+                            profile.preferredUnit,
+                        ),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MomentumEmerald,
+                    )
+                    health.rolling7DayWeightLbs?.let { avg7 ->
+                        val trendSuffix = health.weeklyWeightTrendLbs?.let { trend ->
+                            val sign = if (trend > 0) "+" else ""
+                            " ($sign${String.format(Locale.CANADA_FRENCH, "%.1f", trend)} lb/sem.)"
+                        }.orEmpty()
+                        Text(
+                            text = "Moy. 7j : ${MilestoneCalculator.formatWeight(avg7, profile.preferredUnit)}$trendSuffix",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MomentumTeal,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = { showWeightDialog = true },
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Icon(Icons.Default.Scale, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.padding(3.dp))
+                    Text("Pesée")
+                }
+            }
+
+            // Time Range Selector (7j / 14j / 30j / 90j)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ChartTimeRange.entries.forEachIndexed { idx, range ->
+                    FilterChip(
+                        selected = idx == selectedRangeIndex,
+                        onClick = { selectedRangeIndex = idx },
+                        label = { Text(range.label) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            // Smooth OLED Weight Curve
+            WeightTrendChart(
+                points = chartsState.weightPoints,
+                milestoneWeightLbs = nextMilestone?.targetWeightLbs,
+                unit = profile.preferredUnit,
+            )
+
+            LinearProgressIndicator(
+                progress = { trajectory.overallProgressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp),
+                color = MomentumEmerald,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Départ : ${MilestoneCalculator.formatWeightInt(trajectory.startWeightLbs, profile.preferredUnit)} (-${MilestoneCalculator.formatWeight(trajectory.totalLostSoFarLbs, profile.preferredUnit)})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Cap ${profile.targetYear} : ${MilestoneCalculator.formatWeightInt(trajectory.projectedEnd2027WeightLbs, profile.preferredUnit)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MomentumTeal,
+                )
+            }
+        }
+
+        // Health Connect 1-Tap Connect Banner (shown until permissions granted)
+        if (!perms.hasCorePermissions) {
+            MomentumCard(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                cornerRadius = 22.dp,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MonitorHeart,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        text = "Connecter Google Health Connect",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Text(
+                    text = when (perms.availability) {
+                        HealthConnectAvailability.AVAILABLE ->
+                            "Relie automatiquement ta Pixel Watch / Fitbit et ta balance connectée pour remplir tes graphiques et ton score de récupération."
+                        else -> perms.availability.label
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
+                )
+                Button(
+                    onClick = onRequestHealthPermissions,
+                    enabled = perms.availability == HealthConnectAvailability.AVAILABLE,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Autoriser Health Connect")
+                }
+            }
+        }
+
+        // Level 2 Asymmetric Bento Grid: Recovery Ring (Left) + Steps & Calories (Right)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val recoveryColor = when (health.recoveryStatus) {
+                RecoveryStatus.OPTIMAL -> MomentumEmerald
+                RecoveryStatus.MODERATE -> MomentumAmber
+                RecoveryStatus.LOW -> MomentumCoral
+            }
+
+            MomentumCard(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                cornerRadius = 22.dp,
+                contentPadding = 14.dp,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "RÉCUPÉRATION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    RecoveryScoreRing(
+                        score = health.recoveryScore,
+                        status = health.recoveryStatus,
+                        size = 104.dp,
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = health.recoveryStatus.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = recoveryColor,
+                        )
+                        Text(
+                            text = "Sommeil ${ComputeHealthSummaryUseCase.formatSleepDuration(health.lastNightSleepMinutes)}" +
+                                (health.latestRestingHeartRateBpm?.let { " • $it bpm" }.orEmpty()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Steps Bento Tile
+                MomentumCard(
+                    modifier = Modifier.weight(1f),
+                    cornerRadius = 20.dp,
+                    contentPadding = 14.dp,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
+                            contentDescription = null,
+                            tint = MomentumTeal,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "PAS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = formatCount(health.todaySteps),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    LinearProgressIndicator(
+                        progress = { (health.todaySteps.toFloat() / dailyStepGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = MomentumEmerald,
+                    )
+                    Text(
+                        text = "Objectif ${formatCount(dailyStepGoal.toLong())}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                // Calories Burned Bento Tile
+                MomentumCard(
+                    modifier = Modifier.weight(1f),
+                    cornerRadius = 20.dp,
+                    contentPadding = 14.dp,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = MomentumAmber,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "CALORIES",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = "${uiState.calorieBudget.estimatedBurnedKcal} kcal",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Budget : ${uiState.calorieBudget.dailyCalorieBudgetKcal} kcal/j",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MomentumTeal,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        // Level 1 Actionable Today's Workout Banner
+        MomentumCard(cornerRadius = 22.dp, contentPadding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = MomentumEmerald,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (todayWorkout != null) "SÉANCE DU JOUR • ${todayWorkout.dayName.uppercase()}" else "PLAN ADAPTATIF GEMINI",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MomentumTeal,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text(
+                        text = todayWorkout?.title ?: "Génère ta semaine personnalisée",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = if (todayWorkout != null) {
+                            "${todayWorkout.estimatedDurationMinutes} min • ${todayWorkout.environment.label} • RPE ${todayWorkout.intensityRpeTarget}/10"
+                        } else {
+                            "Adapté à ton poids, tes lieux et Health Connect"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (todayWorkout != null && !todayWorkout.isRestDay && todayWorkout.exercises.isNotEmpty()) {
+                    Button(
+                        onClick = { onStartGuidedWorkout(todayWorkout) },
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1.3f),
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.padding(2.dp))
+                        Text("Démarrer")
+                    }
+                } else {
+                    Button(
+                        onClick = onOpenPlan,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1.3f),
+                    ) {
+                        Text(if (todayWorkout != null) "Voir la séance" else "Créer mon plan")
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenCoach,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Coach IA")
+                }
+            }
+        }
+
+        // Level 3 Interactive Histograms (Pas / Calories / Sommeil) & Compassionate Consistency
+        MomentumCard(cornerRadius = 22.dp, contentPadding = 16.dp) {
+            Text(
+                text = "Tendances & Constance",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+
+            val histogramTabs = listOf("Pas", "Calories", "Sommeil")
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                histogramTabs.forEachIndexed { idx, label ->
+                    SegmentedButton(
+                        selected = selectedHistogramTab == idx,
+                        onClick = { selectedHistogramTab = idx },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = histogramTabs.size),
+                        label = { Text(label) },
+                    )
+                }
+            }
+
+            when (selectedHistogramTab) {
+                0 -> {
+                    DailyMetricBarChart(
+                        bars = chartsState.stepBars,
+                        targetValue = dailyStepGoal.toFloat(),
+                        barStartColor = MomentumEmerald,
+                        barEndColor = MomentumTeal,
+                    )
+                    Text(
+                        text = "Moyenne 7 jours : ${formatCount(health.avg7DaySteps)} pas/j • Cible : ${formatCount(dailyStepGoal.toLong())}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                1 -> {
+                    DailyMetricBarChart(
+                        bars = chartsState.calorieBars,
+                        targetValue = health.avg7DayTotalCaloriesKcal.takeIf { it > 0 }?.toFloat(),
+                        barStartColor = MomentumAmber,
+                        barEndColor = MomentumEmerald,
+                    )
+                    Text(
+                        text = "TDEE moyen 7 jours : ${if (health.avg7DayTotalCaloriesKcal > 0) "${health.avg7DayTotalCaloriesKcal} kcal/j" else "en attente synchro montre"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                else -> {
+                    DailyMetricBarChart(
+                        bars = chartsState.sleepHoursBars,
+                        targetValue = 7.5f,
+                        barStartColor = MomentumTeal,
+                        barEndColor = MomentumEmerald,
+                    )
+                    Text(
+                        text = "Sommeil moyen 7 jours : ${ComputeHealthSummaryUseCase.formatSleepDuration(health.avg7DaySleepMinutes)} • Cible : 7h 30m",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Compassionate Consistency Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConsistencyPill(
+                    label = "Jours actifs (14j)",
+                    value = "${chartsState.consistency.activeDaysLast14}/14",
+                    modifier = Modifier.weight(1f),
+                )
+                ConsistencyPill(
+                    label = "Série active",
+                    value = "${chartsState.consistency.currentActiveStreakDays} j",
+                    modifier = Modifier.weight(1f),
+                )
+                ConsistencyPill(
+                    label = "Prochain palier",
+                    value = chartsState.consistency.estimatedWeeksToNextMilestone?.let { "~${it} sem." } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // 2027 Progressive Milestones Timeline
+        MomentumCard(cornerRadius = 22.dp, contentPadding = 16.dp) {
+            Text(
+                text = "Tes paliers progressifs ${profile.targetYear}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            trajectory.milestones.forEach { milestone ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
-                        Text(
-                            text = if (health.latestWeightSource != null) {
-                                "POIDS ACTUEL • ${health.latestWeightSource.uppercase()}"
-                            } else {
-                                "POIDS ACTUEL"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (milestone.isReached) MomentumEmerald else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(20.dp),
                         )
-                        Text(
-                            text = MilestoneCalculator.formatWeight(
-                                trajectory.currentWeightLbs,
-                                profile.preferredUnit,
-                            ),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        health.rolling7DayWeightLbs?.let { avg7 ->
-                            val trendSuffix = health.weeklyWeightTrendLbs?.let { trend ->
-                                val sign = if (trend > 0) "+" else ""
-                                "  ($sign${String.format(Locale.CANADA_FRENCH, "%.1f", trend)} lb/sem.)"
-                            }.orEmpty()
+                        Column {
+                            Text(milestone.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "Moy. 7j : ${MilestoneCalculator.formatWeight(avg7, profile.preferredUnit)}$trendSuffix",
+                                text = "${milestone.estimatedDateLabel} • ${milestone.subtitle}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    OutlinedButton(onClick = { showWeightDialog = true }) {
-                        Icon(Icons.Default.Scale, contentDescription = null)
-                        Spacer(Modifier.padding(3.dp))
-                        Text("Pesée")
+                    Text(
+                        text = MilestoneCalculator.formatWeightInt(milestone.targetWeightLbs, profile.preferredUnit),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MomentumEmerald,
+                    )
+                }
+            }
+            Text(
+                text = "Zone santé long terme (${MilestoneCalculator.formatHeight(profile.heightInches)}) : ${trajectory.healthyZoneMinLbs}–${trajectory.healthyZoneMaxLbs} lb",
+                style = MaterialTheme.typography.labelSmall,
+                color = MomentumTeal,
+            )
+        }
+
+        // Quick Nutrition & Maxi Shortcut
+        MomentumCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.Restaurant, contentDescription = null, tint = MomentumEmerald)
+                    Column {
+                        Text(
+                            text = "Repas 2 pers. & Épicerie Maxi",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "${uiState.calorieBudget.consumedCaloriesKcal}/${uiState.calorieBudget.dailyCalorieBudgetKcal} kcal • ${uiState.calorieBudget.consumedProteinGrams}/${uiState.calorieBudget.dailyProteinTargetGrams}g P",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MomentumTeal,
+                        )
                     }
                 }
-
-                LinearProgressIndicator(
-                    progress = { trajectory.overallProgressFraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Départ : ${MilestoneCalculator.formatWeightInt(trajectory.startWeightLbs, profile.preferredUnit)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Cap ${profile.targetYear} : ${MilestoneCalculator.formatWeightInt(trajectory.projectedEnd2027WeightLbs, profile.preferredUnit)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    MetricPill(
-                        label = "Perdu",
-                        value = "-${MilestoneCalculator.formatWeight(trajectory.totalLostSoFarLbs, profile.preferredUnit)}",
-                        modifier = Modifier.weight(1f),
-                    )
-                    MetricPill(
-                        label = "Déficit cible",
-                        value = "~${trajectory.recommendedDailyDeficitKcal} kcal/j",
-                        modifier = Modifier.weight(1f),
-                    )
-                    MetricPill(
-                        label = "Séances",
-                        value = "${health.weeklyWorkoutsCompleted}/${profile.sessionsPerWeek} sem.",
-                        modifier = Modifier.weight(1f),
-                    )
+                OutlinedButton(onClick = onOpenNutrition, shape = RoundedCornerShape(999.dp)) {
+                    Text("Ouvrir")
                 }
             }
         }
 
-        // Google Health Connect Live Card (Pixel Watch / Fitbit + Smart Scale)
-        if (!perms.hasCorePermissions) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MonitorHeart,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(
-                            text = "Connecter Google Health Connect",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    Text(
-                        text = when (perms.availability) {
-                            HealthConnectAvailability.AVAILABLE ->
-                                "Autorise Momentum à lire automatiquement ta Pixel Watch / Fitbit (pas, calories, sommeil, FC, séances) et ta balance connectée."
-                            else -> perms.availability.label
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
-                    )
-                    Button(
-                        onClick = onRequestHealthPermissions,
-                        enabled = perms.availability == HealthConnectAvailability.AVAILABLE,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Autoriser Health Connect")
-                    }
-                }
-            }
-        } else {
-            // Recovery Score & Live Pixel Watch / Fitbit Grid
-            val recoveryColor = when (health.recoveryStatus) {
-                RecoveryStatus.OPTIMAL -> MomentumEmerald
-                RecoveryStatus.MODERATE -> MomentumAmber
-                RecoveryStatus.LOW -> Color(0xFFFF6E6E)
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+        // Recent Deduplicated Watch Workouts (if available)
+        if (health.recentSessions.isNotEmpty()) {
+            MomentumCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+                Text(
+                    text = "Séances récentes (Health Connect)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                health.recentSessions.take(3).forEach { session ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -302,331 +713,30 @@ fun HomeScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = MomentumTeal)
-                            Column {
-                                Text(
-                                    text = "Health Connect • Pixel Watch & Balance",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = health.lastSyncEpochMillis?.let {
-                                        "Synchro : ${formatShortDateTime(it)}"
-                                    } ?: "Prêt à synchroniser",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (uiState.isSyncingHealth) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            IconButton(onClick = onSyncHealthNow) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Synchroniser Health Connect")
-                            }
-                        }
-                    }
-
-                    // Recovery Readiness Banner
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = health.recoveryStatus.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = recoveryColor,
-                                )
-                                Text(
-                                    text = health.recoveryStatus.guidance,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                text = "${health.recoveryScore}/100",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = recoveryColor,
-                            )
-                        }
-                    }
-
-                    // 2x2 Live Telemetry Grid
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StatTile(
-                            icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                            label = "Pas aujourd'hui",
-                            value = formatCount(health.todaySteps),
-                            subtext = "Moy. 7j : ${formatCount(health.avg7DaySteps)}",
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatTile(
-                            icon = Icons.Default.LocalFireDepartment,
-                            label = "Calories brûlées",
-                            value = if (health.todayTotalCaloriesKcal > 0) {
-                                "${health.todayTotalCaloriesKcal} kcal"
-                            } else {
-                                "${health.todayActiveCaloriesKcal} act."
-                            },
-                            subtext = if (health.avg7DayTotalCaloriesKcal > 0) {
-                                "TDEE 7j : ${health.avg7DayTotalCaloriesKcal}"
-                            } else {
-                                "Actives : ${health.todayActiveCaloriesKcal} kcal"
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StatTile(
-                            icon = Icons.Default.Bedtime,
-                            label = "Sommeil",
-                            value = ComputeHealthSummaryUseCase.formatSleepDuration(health.lastNightSleepMinutes),
-                            subtext = "Moy. 7j : ${ComputeHealthSummaryUseCase.formatSleepDuration(health.avg7DaySleepMinutes)}",
-                            modifier = Modifier.weight(1f),
-                        )
-                        StatTile(
-                            icon = Icons.Default.Favorite,
-                            label = "FC au repos",
-                            value = health.latestRestingHeartRateBpm?.let { "$it bpm" } ?: "—",
-                            subtext = "${health.weeklyWorkoutsCompleted} séances / 7j",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    // Recent Deduplicated Workouts
-                    if (health.recentSessions.isNotEmpty()) {
-                        Text(
-                            text = "Séances récentes (dédupliquées)",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        health.recentSessions.take(3).forEach { session ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.FitnessCenter,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Column {
-                                        Text(
-                                            text = session.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = "${formatShortDateTime(session.startEpochMillis)} • ${ComputeHealthSummaryUseCase.friendlySourceName(session.sourcePackage)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "${session.durationMinutes} min",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Progressive 2027 Milestones
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = "Tes paliers progressifs ${profile.targetYear}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                trajectory.milestones.forEach { milestone ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = Icons.Default.FitnessCenter,
                                 contentDescription = null,
-                                tint = if (milestone.isReached) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                },
+                                tint = MomentumEmerald,
+                                modifier = Modifier.size(18.dp),
                             )
                             Column {
-                                Text(milestone.title, fontWeight = FontWeight.SemiBold)
+                                Text(session.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "${milestone.estimatedDateLabel} • ${milestone.subtitle}",
+                                    text = "${formatShortDateTime(session.startEpochMillis)} • ${ComputeHealthSummaryUseCase.friendlySourceName(session.sourcePackage)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         Text(
-                            text = MilestoneCalculator.formatWeightInt(
-                                milestone.targetWeightLbs,
-                                profile.preferredUnit,
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "${session.durationMinutes} min",
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MomentumTeal,
                         )
                     }
-                }
-                Text(
-                    text = "Zone santé long terme (${MilestoneCalculator.formatHeight(profile.heightInches)}) : ${trajectory.healthyZoneMinLbs}–${trajectory.healthyZoneMaxLbs} lb",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-        }
-
-        // Today's Adaptive Workout & Gemini Coach Shortcut
-        val todayDayIndex = remember { java.time.LocalDate.now().dayOfWeek.value }
-        val todayWorkout = uiState.activePlan?.days?.find { it.dayIndex == todayDayIndex }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = if (todayWorkout != null) "Séance du jour • ${todayWorkout.dayName}" else "Plan adaptatif & Coach Gemini",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                if (todayWorkout != null) {
-                    Text(
-                        text = todayWorkout.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "${todayWorkout.environment.label} • ${todayWorkout.estimatedDurationMinutes} min • RPE ${todayWorkout.intensityRpeTarget}/10",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(
-                        text = "Génère ta première semaine adaptée à ton poids (${MilestoneCalculator.formatWeight(profile.currentWeightLbs, profile.preferredUnit)}) et à tes stats Health Connect.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (todayWorkout != null && !todayWorkout.isRestDay && todayWorkout.exercises.isNotEmpty()) {
-                        Button(
-                            onClick = { onStartGuidedWorkout(todayWorkout) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Démarrer")
-                        }
-                    } else {
-                        Button(
-                            onClick = onOpenPlan,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(if (todayWorkout != null) "Voir la séance" else "Créer mon plan")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = onOpenCoach,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Coach Gemini")
-                    }
-                }
-            }
-        }
-
-        // Daily Calorie Budget & 2-Person Maxi Meal Plan Shortcut
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Alimentation & Épicerie Maxi",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Budget : ${uiState.calorieBudget.consumedCaloriesKcal}/${uiState.calorieBudget.dailyCalorieBudgetKcal} kcal • ${uiState.calorieBudget.consumedProteinGrams}/${uiState.calorieBudget.dailyProteinTargetGrams}g P",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                OutlinedButton(onClick = onOpenNutrition) {
-                    Text("Repas")
                 }
             }
         }
@@ -637,7 +747,7 @@ fun HomeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
     }
 
     if (showWeightDialog) {
@@ -651,7 +761,7 @@ fun HomeScreen(
                         text = MilestoneCalculator.formatWeight(tempWeight, profile.preferredUnit),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MomentumEmerald,
                     )
                     Slider(
                         value = tempWeight.toFloat(),
@@ -662,7 +772,7 @@ fun HomeScreen(
                         text = if (perms.hasWriteWeightPermission) {
                             "Cette pesée sera enregistrée dans Momentum et écrite dans Google Health Connect."
                         } else {
-                            "Connecte Health Connect pour synchroniser automatiquement ta balance connectée et sauvegarder tes pesées."
+                            "Connecte Health Connect pour synchroniser automatiquement ta balance connectée."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -680,87 +790,36 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showWeightDialog = false }) {
-                    Text("Annuler")
-                }
+                TextButton(onClick = { showWeightDialog = false }) { Text("Annuler") }
             },
         )
     }
 }
 
 @Composable
-private fun MetricPill(
+private fun ConsistencyPill(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(14.dp),
+    MomentumCard(
         modifier = modifier,
+        cornerRadius = 14.dp,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentPadding = 10.dp,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatTile(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    subtext: String,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = subtext,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MomentumEmerald,
+        )
     }
 }
 

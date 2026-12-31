@@ -28,7 +28,10 @@
   - Budget calorique & protéique dynamique (`CalorieBudgetUseCase`) relié aux calories brûlées de la montre + journal repas rapide
   - Plan de repas hebdomadaire pour **2 personnes (Toi + Conjointe)** généré par Gemini (`gemini-helium`) ou hors-ligne avec portions distinctes pour un seul plat cuisiné
   - Liste d'épicerie consolidée par rayon avec **Assistant Maxi / PC Express** (recherche 1-clic `maxi.ca`, ouverture directe PC Express et partage à ta conjointe)
-- [ ] **Phase 5 — Graphiques & Tableau de bord complet 2027**
+- [x] **Phase 5 — Graphiques & Tableau de bord complet 2027 (Design OLED Bento)**
+  - Refonte visuelle *Executive Dark Performance* pour Pixel 10 : cartes ardoise avec bordure fine `1 dp`, boutons pilules émeraude et grille Bento asymétrique
+  - Courbe de poids OLED (`WeightTrendChart`) avec moyenne mobile 7 jours, dégradé émeraude→cyan, sélecteur `7j / 14j / 30j / 90j` et ligne pointillée du prochain palier 2027
+  - Anneau circulaire de récupération (`RecoveryScoreRing`), histogrammes interactifs **Pas / Calories / Sommeil** (`DailyMetricBarChart`) et suivi de constance bienveillante (jours actifs / 14j, série active et estimation en semaines vers le prochain palier)
 - [ ] **Phase 6 — Finitions Pixel 10, Rappels intelligents & Release**
 
 ## Compiler l'APK localement

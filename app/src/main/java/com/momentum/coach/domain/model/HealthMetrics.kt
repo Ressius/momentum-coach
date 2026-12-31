@@ -90,5 +90,6 @@ data class HealthDashboardSummary(
     val weeklyWorkoutsCompleted: Int = 0,
     val recentSessions: List<ExerciseLogSummary> = emptyList(),
     val dailyHistory: List<DailyHealthSnapshot> = emptyList(),
+    val weightHistory: List<WeightSample> = emptyList(),
     val lastSyncEpochMillis: Long? = null,
 )

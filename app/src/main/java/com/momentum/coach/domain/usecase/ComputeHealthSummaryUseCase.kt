@@ -129,6 +129,7 @@ object ComputeHealthSummaryUseCase {
             weeklyWorkoutsCompleted = weeklyWorkouts,
             recentSessions = dedupedSessions.sortedByDescending { it.startEpochMillis }.take(10),
             dailyHistory = sortedHistory,
+            weightHistory = sortedWeights,
             lastSyncEpochMillis = syncedAtEpochMillis,
         )
     }
