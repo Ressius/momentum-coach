@@ -18,7 +18,11 @@
   - Moteur analytique (`ComputeHealthSummaryUseCase`) : moyenne mobile de poids sur 7 jours, pente hebdomadaire, TDEE observé, score de récupération (0–100) et déduplication automatique Momentum / Pixel Watch (Fitbit)
   - Synchronisation *offline-first* (DataStore + miroir Cloud Firestore) et tâche périodique `WorkManager` toutes les 6 heures
   - Tableau de bord biométrique en direct et gestion des permissions dans les réglages
-- [ ] **Phase 3 — Moteur IA Gemini (Firebase AI Logic)** (plans hebdomadaires JSON structurés + chat coach adaptatif)
+- [x] **Phase 3 — Moteur IA Gemini (Firebase AI Logic)**
+  - Génération de plans hebdomadaires JSON structurés (`gemini-helium`) nourris par tes données Health Connect (poids lissé 7j, sommeil, FC repos, score de récupération)
+  - Garde-fous de sécurité déterministes (`SafetyGuardrailsUseCase`) : plafond RPE selon la fatigue, plancher calorique sécuritaire, remplacement automatique des exercices à fort impact articulaire
+  - Adaptation 1-clic de la séance du jour (Maison / Gym / Extérieur, durée express, fatigue) et secours adaptatif complet hors-ligne (`LocalAdaptivePlanGenerator`)
+  - Chat Coach Gemini en streaming avec suggestions rapides contextuelles et historique persistant
 - [ ] **Phase 4 — Mode Séance Guidée & Repères de Déficit Calorique**
 - [ ] **Phase 5 — Graphiques & Tableau de bord complet 2027**
 - [ ] **Phase 6 — Finitions Pixel 10, Rappels intelligents & Release**

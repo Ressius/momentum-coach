@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
                 factory = MomentumViewModel.factory(
                     userProfileRepository = container.userProfileRepository,
                     healthDataRepository = container.healthDataRepository,
+                    trainingPlanRepository = container.trainingPlanRepository,
                     firebaseProvider = container.firebaseProvider,
                 ),
             )
@@ -59,6 +60,11 @@ class MainActivity : ComponentActivity() {
                     onOpenHealthConnectSettings = {
                         runCatching { startActivity(viewModel.createHealthConnectSettingsIntent()) }
                     },
+                    onGeneratePlan = { advanceWeek -> viewModel.generateWeeklyPlan(advanceWeek) },
+                    onAdaptDay = viewModel::adaptWorkoutDay,
+                    onMarkDayCompleted = viewModel::markDayCompleted,
+                    onSendCoachMessage = viewModel::sendCoachMessage,
+                    onClearCoachChat = viewModel::clearCoachChat,
                 )
             }
         }

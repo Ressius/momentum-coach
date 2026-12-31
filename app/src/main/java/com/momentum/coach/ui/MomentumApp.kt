@@ -1,8 +1,6 @@
 package com.momentum.coach.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -12,7 +10,6 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -25,12 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import com.momentum.coach.domain.model.TrainingEnvironment
 import com.momentum.coach.domain.model.UserProfile
+import com.momentum.coach.ui.chat.CoachChatScreen
 import com.momentum.coach.ui.dashboard.HomeScreen
 import com.momentum.coach.ui.onboarding.OnboardingScreen
+import com.momentum.coach.ui.plan.WeeklyPlanScreen
 import com.momentum.coach.ui.settings.SettingsScreen
 
 private data class NavDestination(
@@ -49,6 +46,11 @@ fun MomentumApp(
     onRequestHealthPermissions: (Boolean) -> Unit,
     onSyncHealthNow: () -> Unit,
     onOpenHealthConnectSettings: () -> Unit,
+    onGeneratePlan: (Boolean) -> Unit,
+    onAdaptDay: (Int, TrainingEnvironment, Int, String) -> Unit,
+    onMarkDayCompleted: (Int, Int, String) -> Unit,
+    onSendCoachMessage: (String) -> Unit,
+    onClearCoachChat: () -> Unit,
 ) {
     if (uiState.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -94,19 +96,22 @@ fun MomentumApp(
                 onRecordManualWeight = onRecordManualWeight,
                 onRequestHealthPermissions = { onRequestHealthPermissions(false) },
                 onSyncHealthNow = onSyncHealthNow,
+                onOpenPlan = { selectedTab = 1 },
+                onOpenCoach = { selectedTab = 2 },
                 onOpenSettings = { selectedTab = 3 },
                 modifier = Modifier.padding(innerPadding),
             )
-            1 -> UpcomingPhaseScreen(
-                icon = Icons.Default.CalendarMonth,
-                title = "Plan adaptatif hebdomadaire",
-                description = "Arrive en Phase 3 : Gemini utilisera tes vraies données Health Connect (poids lissé 7j, sommeil, FC repos et séances montre) pour créer et ajuster ton programme semaine par semaine.",
+            1 -> WeeklyPlanScreen(
+                uiState = uiState,
+                onGeneratePlan = onGeneratePlan,
+                onAdaptDay = onAdaptDay,
+                onMarkDayCompleted = onMarkDayCompleted,
                 modifier = Modifier.padding(innerPadding),
             )
-            2 -> UpcomingPhaseScreen(
-                icon = Icons.Default.AutoAwesome,
-                title = "Coach Gemini",
-                description = "Arrive en Phase 3 : discute en direct avec Gemini pour adapter la séance du jour selon ton score de récupération (${uiState.healthSummary.recoveryScore}/100), ton lieu et ton temps disponible.",
+            2 -> CoachChatScreen(
+                uiState = uiState,
+                onSendMessage = onSendCoachMessage,
+                onClearChat = onClearCoachChat,
                 modifier = Modifier.padding(innerPadding),
             )
             else -> SettingsScreen(
@@ -120,40 +125,5 @@ fun MomentumApp(
                 modifier = Modifier.padding(innerPadding),
             )
         }
-    }
-}
-
-@Composable
-private fun UpcomingPhaseScreen(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp, bottom = 10.dp),
-        )
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }

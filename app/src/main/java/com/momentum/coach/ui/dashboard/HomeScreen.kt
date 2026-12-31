@@ -74,6 +74,8 @@ fun HomeScreen(
     onRecordManualWeight: (Double) -> Unit,
     onRequestHealthPermissions: () -> Unit,
     onSyncHealthNow: () -> Unit,
+    onOpenPlan: () -> Unit,
+    onOpenCoach: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -523,7 +525,10 @@ fun HomeScreen(
             }
         }
 
-        // Active Training Setup & Phase 3 Preview
+        // Today's Adaptive Workout & Gemini Coach Shortcut
+        val todayDayIndex = remember { java.time.LocalDate.now().dayOfWeek.value }
+        val todayWorkout = uiState.activePlan?.days?.find { it.dayIndex == todayDayIndex }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             shape = RoundedCornerShape(20.dp),
@@ -539,23 +544,45 @@ fun HomeScreen(
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        text = "Profil prêt pour le Coach Gemini (Phase 3)",
+                        text = if (todayWorkout != null) "Séance du jour • ${todayWorkout.dayName}" else "Plan adaptatif & Coach Gemini",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Text(
-                    text = profile.progressionStyle.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                if (todayWorkout != null) {
+                    Text(
+                        text = todayWorkout.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "${todayWorkout.environment.label} • ${todayWorkout.estimatedDurationMinutes} min • RPE ${todayWorkout.intensityRpeTarget}/10",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = "Génère ta première semaine adaptée à ton poids (${MilestoneCalculator.formatWeight(profile.currentWeightLbs, profile.preferredUnit)}) et à tes stats Health Connect.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    profile.preferredEnvironments.forEach { env ->
-                        AssistChip(onClick = onOpenSettings, label = { Text(env.label) })
+                    Button(
+                        onClick = onOpenPlan,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (todayWorkout != null) "Voir la séance" else "Créer mon plan")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenCoach,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Coach Gemini")
                     }
                 }
             }
