@@ -420,13 +420,11 @@ private fun WeeklyMealPlanSubTab(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AssistChip(onClick = {}, label = { Text("~${mealPlan.estimatedWeeklyCostCad} $ CAD / sem.") })
-            AssistChip(onClick = onOpenGrocery, label = { Text("${mealPlan.groceryItems.size} articles Maxi") })
-        }
+        Text(
+            text = "Budget estimé : ~${mealPlan.estimatedWeeklyCostCad} $ CAD / sem. · ${mealPlan.groceryItems.size} articles Maxi",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -435,14 +433,18 @@ private fun WeeklyMealPlanSubTab(
                 onClick = onGenerateMealPlan,
                 enabled = !uiState.isGeneratingMealPlan,
                 shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
             ) {
                 Text(if (uiState.isGeneratingMealPlan) "Génération..." else "Nouveau menu")
             }
             Button(
                 onClick = onOpenGrocery,
                 shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
             ) {
                 Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.padding(3.dp))
@@ -470,7 +472,7 @@ private fun WeeklyMealPlanSubTab(
     val activeDay = mealPlan.days.find { it.dayIndex == selectedDayIndex } ?: mealPlan.days.firstOrNull()
     if (activeDay != null) {
         Text(
-            text = "${activeDay.dayName} • Ta cible du jour : ${activeDay.totalYourCaloriesKcal} kcal • ${activeDay.totalYourProteinGrams} g prot.",
+            text = "${activeDay.dayName} · Ta cible du jour : ${activeDay.totalYourCaloriesKcal} kcal · ${activeDay.totalYourProteinGrams} g prot.",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.secondary,
             fontWeight = FontWeight.SemiBold,
@@ -484,13 +486,13 @@ private fun WeeklyMealPlanSubTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${meal.slotLabel.uppercase()} • ${meal.prepMinutes} min",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "${meal.slotLabel} · ${meal.prepMinutes} min",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "${meal.yourCaloriesKcal} kcal • ${meal.yourProteinGrams}g P",
+                        text = "${meal.yourCaloriesKcal} kcal · ${meal.yourProteinGrams}g P",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,

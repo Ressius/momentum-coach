@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,7 +93,11 @@ fun RecoveryScoreRing(
     }
 
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Score de récupération $clamped sur 100, état ${status.label}"
+            },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -164,8 +170,20 @@ fun WeightTrendChart(
     val yMax = maxData + 1.5
     val ySpan = (yMax - yMin).coerceAtLeast(3.0)
 
+    val chartSummary = buildString {
+        append("Courbe de poids du ${points.first().shortLabel} au ${points.last().shortLabel}, ")
+        append("dernière moyenne 7 jours ${MilestoneCalculator.formatWeight(points.last().rolling7DayLbs, unit)}")
+        milestoneWeightLbs?.let {
+            append(", prochain palier ${MilestoneCalculator.formatWeightInt(it, unit)}")
+        }
+    }
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = chartSummary
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Canvas(
@@ -316,8 +334,15 @@ fun DailyMetricBarChart(
     val maxBar = bars.maxOfOrNull { it.value } ?: 0f
     val yMax = maxOf(maxBar, targetValue ?: 0f, 1f) * 1.12f
 
+    val lastValue = bars.last().value
+    val barChartSummary = "Histogramme quotidien du ${bars.first().shortLabel} à aujourd'hui, dernière valeur ${"%.1f".format(lastValue)}"
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = barChartSummary
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Canvas(

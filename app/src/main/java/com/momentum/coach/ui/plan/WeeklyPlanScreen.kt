@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -149,9 +148,10 @@ fun WeeklyPlanScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                AssistChip(
-                    onClick = {},
-                    label = { Text("Sem. ${plan.weekNumber}") },
+                Text(
+                    text = "Semaine ${plan.weekNumber}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
 
@@ -161,14 +161,11 @@ fun WeeklyPlanScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AssistChip(onClick = {}, label = { Text(plan.targetIntensityLevel) })
-                AssistChip(onClick = {}, label = { Text("${plan.recommendedDailySteps} pas/j") })
-                AssistChip(onClick = {}, label = { Text("~${plan.recommendedDailyCaloriesKcal} kcal/j") })
-            }
+            Text(
+                text = "${plan.targetIntensityLevel} · ${plan.recommendedDailySteps} pas/j · ~${plan.recommendedDailyCaloriesKcal} kcal/j",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -178,7 +175,9 @@ fun WeeklyPlanScreen(
                     onClick = { onGeneratePlan(false) },
                     enabled = !uiState.isGeneratingPlan,
                     shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.padding(3.dp))
@@ -188,7 +187,9 @@ fun WeeklyPlanScreen(
                     onClick = { onGeneratePlan(true) },
                     enabled = !uiState.isGeneratingPlan,
                     shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.padding(3.dp))
@@ -281,7 +282,7 @@ private fun WorkoutDayDetailCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${day.dayName.uppercase()} • ${day.focusArea.uppercase()}",
+                    text = "${day.dayName} · ${day.focusArea}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -300,23 +301,20 @@ private fun WorkoutDayDetailCard(
             }
         }
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = "${day.estimatedDurationMinutes} min · RPE cible ${day.intensityRpeTarget}/10",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             AssistChip(
                 onClick = onAdaptClick,
                 leadingIcon = { Icon(Icons.Default.FitnessCenter, null, Modifier.size(16.dp)) },
                 label = { Text(day.environment.label) },
-            )
-            AssistChip(
-                onClick = {},
-                leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(16.dp)) },
-                label = { Text("${day.estimatedDurationMinutes} min") },
-            )
-            AssistChip(
-                onClick = {},
-                label = { Text("RPE cible ${day.intensityRpeTarget}/10") },
             )
         }
 
@@ -345,7 +343,7 @@ private fun WorkoutDayDetailCard(
 
         if (day.isCompleted) {
             Text(
-                text = "Séance validée • RPE ressenti : ${day.completedRpe ?: day.intensityRpeTarget}/10" +
+                text = "Séance validée · RPE ressenti : ${day.completedRpe ?: day.intensityRpeTarget}/10" +
                     (day.completionNotes?.let { " — \"$it\"" }.orEmpty()),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
@@ -376,7 +374,9 @@ private fun WorkoutDayDetailCard(
                 onClick = onAdaptClick,
                 enabled = !isAdapting,
                 shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
             ) {
                 if (isAdapting) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -390,7 +390,9 @@ private fun WorkoutDayDetailCard(
                 onClick = onMarkCompleteClick,
                 enabled = !isAdapting,
                 shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
             ) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.padding(3.dp))

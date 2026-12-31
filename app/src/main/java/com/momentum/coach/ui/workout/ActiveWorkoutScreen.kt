@@ -178,19 +178,20 @@ fun ActiveWorkoutScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "CHRONO",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "Chrono",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = formatClock(elapsedSeconds),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Button(
                     onClick = { showFinishDialog = true },
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .weight(1.4f)
                         .height(52.dp),

@@ -33,7 +33,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,8 +42,10 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -150,12 +151,12 @@ fun HomeScreen(
                     if (uiState.isSyncingHealth) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        IconButton(onClick = onSyncHealthNow, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = onSyncHealthNow, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "Synchroniser Health Connect",
                                 tint = MomentumMauveSoft,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
@@ -188,13 +189,12 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = if (health.latestWeightSource != null) {
-                            "POIDS ACTUEL • ${health.latestWeightSource.uppercase()}"
+                            "Poids actuel · ${health.latestWeightSource}"
                         } else {
-                            "POIDS ACTUEL"
+                            "Poids actuel"
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = MilestoneCalculator.formatWeight(
@@ -221,6 +221,7 @@ fun HomeScreen(
                 OutlinedButton(
                     onClick = { showWeightDialog = true },
                     shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Default.Scale, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.padding(3.dp))
@@ -228,17 +229,14 @@ fun HomeScreen(
                 }
             }
 
-            // Time Range Selector (7j / 14j / 30j / 90j)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            // Connected Time Range Selector (7j / 14j / 30j / 90j)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 ChartTimeRange.entries.forEachIndexed { idx, range ->
-                    FilterChip(
+                    SegmentedButton(
                         selected = idx == selectedRangeIndex,
                         onClick = { selectedRangeIndex = idx },
-                        label = { Text(range.label) },
-                        modifier = Modifier.weight(1f),
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = ChartTimeRange.entries.size),
+                        label = { Text(range.label, maxLines = 1) },
                     )
                 }
             }
@@ -344,10 +342,9 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "RÉCUPÉRATION",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "Récupération",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
                     )
                     RecoveryScoreRing(
                         score = health.recoveryScore,
@@ -363,7 +360,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = "Sommeil ${ComputeHealthSummaryUseCase.formatSleepDuration(health.lastNightSleepMinutes)}" +
-                                (health.latestRestingHeartRateBpm?.let { " • $it bpm" }.orEmpty()),
+                                (health.latestRestingHeartRateBpm?.let { " · $it bpm" }.orEmpty()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -394,10 +391,9 @@ fun HomeScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "PAS",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Pas",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
@@ -436,10 +432,9 @@ fun HomeScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "CALORIES",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Calories",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
@@ -476,10 +471,10 @@ fun HomeScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = if (todayWorkout != null) "SÉANCE DU JOUR • ${todayWorkout.dayName.uppercase()}" else "PLAN ADAPTATIF GEMINI",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = if (todayWorkout != null) "Séance du jour · ${todayWorkout.dayName}" else "Plan adaptatif Gemini",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MomentumMauveSoft,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
@@ -489,7 +484,7 @@ fun HomeScreen(
                     )
                     Text(
                         text = if (todayWorkout != null) {
-                            "${todayWorkout.estimatedDurationMinutes} min • ${todayWorkout.environment.label} • RPE ${todayWorkout.intensityRpeTarget}/10"
+                            "${todayWorkout.estimatedDurationMinutes} min · ${todayWorkout.environment.label} · RPE ${todayWorkout.intensityRpeTarget}/10"
                         } else {
                             "Adapté à ton poids, tes lieux et Health Connect"
                         },
@@ -507,7 +502,9 @@ fun HomeScreen(
                     Button(
                         onClick = { onStartGuidedWorkout(todayWorkout) },
                         shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.weight(1.3f),
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(48.dp),
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.padding(2.dp))
@@ -517,7 +514,9 @@ fun HomeScreen(
                     Button(
                         onClick = onOpenPlan,
                         shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.weight(1.3f),
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(48.dp),
                     ) {
                         Text(if (todayWorkout != null) "Voir la séance" else "Créer mon plan")
                     }
@@ -525,7 +524,9 @@ fun HomeScreen(
                 OutlinedButton(
                     onClick = onOpenCoach,
                     shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                 ) {
                     Text("Coach IA")
                 }
@@ -561,7 +562,7 @@ fun HomeScreen(
                         barEndColor = MomentumMauveSoft,
                     )
                     Text(
-                        text = "Moyenne 7 jours : ${formatCount(health.avg7DaySteps)} pas/j • Cible : ${formatCount(dailyStepGoal.toLong())}",
+                        text = "Moyenne 7 jours : ${formatCount(health.avg7DaySteps)} pas/j · Cible : ${formatCount(dailyStepGoal.toLong())}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -587,33 +588,50 @@ fun HomeScreen(
                         barEndColor = MomentumTurquoise,
                     )
                     Text(
-                        text = "Sommeil moyen 7 jours : ${ComputeHealthSummaryUseCase.formatSleepDuration(health.avg7DaySleepMinutes)} • Cible : 7h 30m",
+                        text = "Sommeil moyen 7 jours : ${ComputeHealthSummaryUseCase.formatSleepDuration(health.avg7DaySleepMinutes)} · Cible : 7h 30m",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            // Compassionate Consistency Row
-            Row(
+            // Flat Consistency Strip (zero nested bordered cards)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ConsistencyPill(
-                    label = "Jours actifs (14j)",
-                    value = "${chartsState.consistency.activeDaysLast14}/14",
-                    modifier = Modifier.weight(1f),
-                )
-                ConsistencyPill(
-                    label = "Série active",
-                    value = "${chartsState.consistency.currentActiveStreakDays} j",
-                    modifier = Modifier.weight(1f),
-                )
-                ConsistencyPill(
-                    label = "Prochain palier",
-                    value = chartsState.consistency.estimatedWeeksToNextMilestone?.let { "~${it} sem." } ?: "—",
-                    modifier = Modifier.weight(1f),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ConsistencyMetricColumn(
+                        label = "Jours actifs (14j)",
+                        value = "${chartsState.consistency.activeDaysLast14}/14",
+                        modifier = Modifier.weight(1f),
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.fillMaxHeight(),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                    )
+                    ConsistencyMetricColumn(
+                        label = "Série active",
+                        value = "${chartsState.consistency.currentActiveStreakDays} j",
+                        modifier = Modifier.weight(1f),
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.fillMaxHeight(),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                    )
+                    ConsistencyMetricColumn(
+                        label = "Prochain palier",
+                        value = chartsState.consistency.estimatedWeeksToNextMilestone?.let { "~${it} sem." } ?: "—",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
 
@@ -799,28 +817,28 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ConsistencyPill(
+private fun ConsistencyMetricColumn(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    MomentumCard(
-        modifier = modifier,
-        cornerRadius = 14.dp,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentPadding = 10.dp,
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MomentumTurquoise,
+            maxLines = 1,
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MomentumTurquoise,
         )
     }
 }
