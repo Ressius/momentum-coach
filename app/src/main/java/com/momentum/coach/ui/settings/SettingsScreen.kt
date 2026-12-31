@@ -373,7 +373,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "Momentum v0.3 (Phase 3 — Coach Gemini) • ${MilestoneCalculator.formatHeight(profile.heightInches)}",
+            text = "Momentum v0.4 (Phase 4 — Séance Guidée & Repas Maxi) • ${MilestoneCalculator.formatHeight(profile.heightInches)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

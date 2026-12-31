@@ -9,15 +9,23 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.momentum.coach.data.firebase.MomentumFirebaseProvider
 import com.momentum.coach.domain.model.CoachChatMessage
+import com.momentum.coach.domain.model.DailyCalorieBudgetSummary
+import com.momentum.coach.domain.model.DayMealPlan
 import com.momentum.coach.domain.model.ExercisePrescription
+import com.momentum.coach.domain.model.GroceryCategory
+import com.momentum.coach.domain.model.GroceryListItem
 import com.momentum.coach.domain.model.HealthDashboardSummary
+import com.momentum.coach.domain.model.HouseholdFoodPreferences
+import com.momentum.coach.domain.model.MealRecipe
 import com.momentum.coach.domain.model.TrainingEnvironment
 import com.momentum.coach.domain.model.TrajectorySummary
 import com.momentum.coach.domain.model.UserProfile
+import com.momentum.coach.domain.model.WeeklyMealPlan
 import com.momentum.coach.domain.model.WeeklyTrainingPlan
 import com.momentum.coach.domain.model.WorkoutDay
 import com.momentum.coach.domain.usecase.ComputeHealthSummaryUseCase
 import com.momentum.coach.domain.usecase.LocalAdaptivePlanGenerator
+import com.momentum.coach.domain.usecase.LocalMealPlanGenerator
 import com.momentum.coach.domain.usecase.MilestoneCalculator
 import com.momentum.coach.domain.usecase.SafetyGuardrailsUseCase
 import java.time.DayOfWeek
@@ -321,6 +329,117 @@ class GeminiCoachService(
         ),
     )
 
+    suspend fun generateWeeklyMealPlan(
+        profile: UserProfile,
+        budget: DailyCalorieBudgetSummary,
+        prefs: HouseholdFoodPreferences,
+    ): WeeklyMealPlan {
+        if (!isCloudGeminiAvailable) {
+            return LocalMealPlanGenerator.generateWeeklyMealPlan(
+                profile = profile,
+                budget = budget,
+                prefs = prefs,
+            )
+        }
+
+        return try {
+            val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
+            val model = ai.generativeModel(
+                modelName = DEFAULT_MODEL,
+                generationConfig = generationConfig {
+                    temperature = 0.45f
+                    responseMimeType = "application/json"
+                    responseSchema = weeklyMealPlanSchema()
+                },
+                systemInstruction = content {
+                    text(COACH_SYSTEM_INSTRUCTION)
+                },
+            )
+
+            val partner = prefs.partnerName.ifBlank { "Ma conjointe" }
+            val prompt = buildString {
+                appendLine("MISSION : Génère un plan alimentaire complet sur 7 jours (Lundi=1 à Dimanche=7) pour 2 PERSONNES au Québec (${profile.displayName} et $partner), ainsi que la LISTE D'ÉPICERIE CONSOLIDÉE pour faire la commande chez Maxi (PC Express).")
+                appendLine()
+                appendLine("PARAMÈTRES DU FOYER :")
+                appendLine("- Budget calorique quotidien pour ${profile.displayName} : ~${budget.dailyCalorieBudgetKcal} kcal/j et ${budget.dailyProteinTargetGrams} g protéines/j (perte de poids durable à partir de ${profile.currentWeightLbs} lb)")
+                appendLine("- Repère quotidien pour $partner : ~${prefs.partnerDailyCaloriesTarget} kcal/j")
+                appendLine("- Cuisiner un seul plat commun avec portions ajustées pour chacun : ${prefs.cookOnceForTwo}")
+                appendLine("- Style culinaire : ${prefs.preferredStyle.label}")
+                appendLine("- Temps de préparation max en semaine : ${prefs.maxPrepMinutesWeekday} min")
+                appendLine("- Budget épicerie hebdo visé (Maxi CAD) : ~${prefs.weeklyGroceryBudgetCad} $")
+                appendLine("- Aliments à éviter / allergies : ${prefs.dislikedOrAllergicFoods.ifBlank { "Aucun" }}")
+                appendLine()
+                appendLine("RÈGLES :")
+                appendLine("1. Utilise des ingrédients faciles à trouver chez Maxi au Québec (Choix du Président / Sans Nom / frais).")
+                appendLine("2. Réutilise intelligemment les ingrédients et les restes pour éviter le gaspillage et respecter le budget.")
+                appendLine("3. Pour chaque repas, précise clairement `yourPortionNote` et `partnerPortionNote`.")
+                appendLine("4. Dans `groceryItems`, consolide les quantités totales pour 2 personnes et indique dans `searchQueryForMaxi` un terme court propre pour la recherche sur maxi.ca (ex: 'poitrine de poulet', 'yogourt grec 0%', 'brocoli').")
+            }
+
+            val response = model.generateContent(prompt)
+            val rawJson = response.text?.trim()
+                ?: throw IllegalStateException("Empty Gemini meal plan JSON")
+            val dto = json.decodeFromString<GeminiWeeklyMealPlanDto>(rawJson)
+            val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            dto.toDomain(
+                weekStartIso = monday.toString(),
+                modelLabel = "Gemini ($DEFAULT_MODEL)",
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Gemini meal plan fallback to local generator", e)
+            LocalMealPlanGenerator.generateWeeklyMealPlan(
+                profile = profile,
+                budget = budget,
+                prefs = prefs,
+                sourceLabel = "Planificateur local (secours hors-ligne)",
+            )
+        }
+    }
+
+    private fun weeklyMealPlanSchema(): Schema = Schema.obj(
+        properties = mapOf(
+            "title" to Schema.string("Titre motivant du menu de la semaine en français"),
+            "coachNote" to Schema.string("Conseil court expliquant comment le menu soutient le déficit calorique et la simplicité pour 2"),
+            "householdSummary" to Schema.string("Résumé court pour 2 personnes"),
+            "estimatedWeeklyCostCad" to Schema.integer("Coût estimé chez Maxi en dollars CAD pour 2 personnes"),
+            "days" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "dayIndex" to Schema.integer("1=Lundi à 7=Dimanche"),
+                        "dayName" to Schema.string("Nom du jour en français"),
+                        "meals" to Schema.array(
+                            items = Schema.obj(
+                                properties = mapOf(
+                                    "slotLabel" to Schema.string("Déjeuner, Dîner, Souper ou Collation"),
+                                    "name" to Schema.string("Nom appétissant du repas"),
+                                    "prepMinutes" to Schema.integer("Temps de préparation en minutes"),
+                                    "yourCaloriesKcal" to Schema.integer("Calories estimées pour ta portion"),
+                                    "yourProteinGrams" to Schema.integer("Protéines en grammes pour ta portion"),
+                                    "yourPortionNote" to Schema.string("Détail de ta portion"),
+                                    "partnerPortionNote" to Schema.string("Détail de la portion pour ta conjointe"),
+                                    "keyIngredients" to Schema.array(items = Schema.string("Ingrédient principal")),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            "groceryItems" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "name" to Schema.string("Nom de l'article d'épicerie"),
+                        "quantityLabel" to Schema.string("Quantité consolidée pour 2 personnes, ex: 1,5 kg ou 2 pots"),
+                        "category" to Schema.enumeration(
+                            values = GroceryCategory.entries.map { it.name },
+                            description = "Rayon Maxi",
+                        ),
+                        "searchQueryForMaxi" to Schema.string("Requête courte propre pour maxi.ca"),
+                    ),
+                ),
+            ),
+        ),
+    )
+
     companion object {
         private const val TAG = "GeminiCoachService"
         const val DEFAULT_MODEL = "gemini-helium"
@@ -420,3 +539,88 @@ private data class GeminiExerciseDto(
     val coachingCue: String = "Exécution contrôlée",
     val isLowImpact: Boolean = true,
 )
+
+@Serializable
+private data class GeminiWeeklyMealPlanDto(
+    val title: String = "Menu Semaine — 2 personnes",
+    val coachNote: String = "",
+    val householdSummary: String = "2 personnes",
+    val estimatedWeeklyCostCad: Int = 180,
+    val days: List<GeminiDayMealDto> = emptyList(),
+    val groceryItems: List<GeminiGroceryItemDto> = emptyList(),
+) {
+    fun toDomain(weekStartIso: String, modelLabel: String): WeeklyMealPlan {
+        val mappedDays = days.mapIndexed { idx, d ->
+            val recipes = d.meals.mapIndexed { mIdx, m ->
+                MealRecipe(
+                    id = "gm_${idx}_$mIdx",
+                    slotLabel = m.slotLabel,
+                    name = m.name,
+                    prepMinutes = m.prepMinutes.coerceIn(2, 90),
+                    yourCaloriesKcal = m.yourCaloriesKcal.coerceIn(50, 1500),
+                    yourProteinGrams = m.yourProteinGrams.coerceIn(0, 120),
+                    yourPortionNote = m.yourPortionNote,
+                    partnerPortionNote = m.partnerPortionNote,
+                    keyIngredients = m.keyIngredients,
+                )
+            }
+            DayMealPlan(
+                dayIndex = d.dayIndex.coerceIn(1, 7).takeIf { it > 0 } ?: (idx + 1),
+                dayName = d.dayName.ifBlank { "Jour ${idx + 1}" },
+                totalYourCaloriesKcal = recipes.sumOf { it.yourCaloriesKcal },
+                totalYourProteinGrams = recipes.sumOf { it.yourProteinGrams },
+                meals = recipes,
+            )
+        }
+        val mappedGrocery = groceryItems.mapIndexed { gIdx, g ->
+            val cat = runCatching { GroceryCategory.valueOf(g.category) }
+                .getOrDefault(GroceryCategory.PANTRY)
+            GroceryListItem(
+                id = "gg_$gIdx",
+                name = g.name,
+                quantityLabel = g.quantityLabel.ifBlank { "1 unité" },
+                category = cat,
+                searchQueryForMaxi = g.searchQueryForMaxi.ifBlank { g.name },
+            )
+        }
+        return WeeklyMealPlan(
+            id = "gmeal_${UUID.randomUUID().toString().take(8)}",
+            weekStartIso = weekStartIso,
+            title = title,
+            coachNote = coachNote,
+            householdSummary = householdSummary,
+            estimatedWeeklyCostCad = estimatedWeeklyCostCad.coerceIn(80, 450),
+            generatedBy = modelLabel,
+            days = mappedDays,
+            groceryItems = mappedGrocery,
+        )
+    }
+}
+
+@Serializable
+private data class GeminiDayMealDto(
+    val dayIndex: Int = 1,
+    val dayName: String = "Lundi",
+    val meals: List<GeminiMealRecipeDto> = emptyList(),
+)
+
+@Serializable
+private data class GeminiMealRecipeDto(
+    val slotLabel: String = "Repas",
+    val name: String = "Repas équilibré",
+    val prepMinutes: Int = 20,
+    val yourCaloriesKcal: Int = 550,
+    val yourProteinGrams: Int = 40,
+    val yourPortionNote: String = "Portion complète",
+    val partnerPortionNote: String = "Portion adaptée",
+    val keyIngredients: List<String> = emptyList(),
+)
+
+@Serializable
+private data class GeminiGroceryItemDto(
+    val name: String = "Article",
+    val quantityLabel: String = "1 unité",
+    val category: String = GroceryCategory.PANTRY.name,
+    val searchQueryForMaxi: String = "",
+)
+

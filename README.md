@@ -23,7 +23,11 @@
   - Garde-fous de sécurité déterministes (`SafetyGuardrailsUseCase`) : plafond RPE selon la fatigue, plancher calorique sécuritaire, remplacement automatique des exercices à fort impact articulaire
   - Adaptation 1-clic de la séance du jour (Maison / Gym / Extérieur, durée express, fatigue) et secours adaptatif complet hors-ligne (`LocalAdaptivePlanGenerator`)
   - Chat Coach Gemini en streaming avec suggestions rapides contextuelles et historique persistant
-- [ ] **Phase 4 — Mode Séance Guidée & Repères de Déficit Calorique**
+- [x] **Phase 4 — Mode Séance Guidée, Alimentation 2 Personnes & Épicerie Maxi**
+  - Séance guidée en direct (`ActiveWorkoutScreen`) : chronomètre global, validation série par série, minuteur de repos automatique avec haptique, écran maintenu actif et export Health Connect avec protection anti-doublon Pixel Watch
+  - Budget calorique & protéique dynamique (`CalorieBudgetUseCase`) relié aux calories brûlées de la montre + journal repas rapide
+  - Plan de repas hebdomadaire pour **2 personnes (Toi + Conjointe)** généré par Gemini (`gemini-helium`) ou hors-ligne avec portions distinctes pour un seul plat cuisiné
+  - Liste d'épicerie consolidée par rayon avec **Assistant Maxi / PC Express** (recherche 1-clic `maxi.ca`, ouverture directe PC Express et partage à ta conjointe)
 - [ ] **Phase 5 — Graphiques & Tableau de bord complet 2027**
 - [ ] **Phase 6 — Finitions Pixel 10, Rappels intelligents & Release**
 

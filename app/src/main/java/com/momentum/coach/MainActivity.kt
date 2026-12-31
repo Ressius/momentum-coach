@@ -1,5 +1,7 @@
 package com.momentum.coach
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.momentum.coach.domain.usecase.CalorieBudgetUseCase
 import com.momentum.coach.ui.MomentumApp
 import com.momentum.coach.ui.MomentumViewModel
 import com.momentum.coach.ui.theme.MomentumTheme
@@ -28,6 +31,7 @@ class MainActivity : ComponentActivity() {
                     userProfileRepository = container.userProfileRepository,
                     healthDataRepository = container.healthDataRepository,
                     trainingPlanRepository = container.trainingPlanRepository,
+                    nutritionRepository = container.nutritionRepository,
                     firebaseProvider = container.firebaseProvider,
                 ),
             )
@@ -63,8 +67,39 @@ class MainActivity : ComponentActivity() {
                     onGeneratePlan = { advanceWeek -> viewModel.generateWeeklyPlan(advanceWeek) },
                     onAdaptDay = viewModel::adaptWorkoutDay,
                     onMarkDayCompleted = viewModel::markDayCompleted,
+                    onStartGuidedWorkout = viewModel::startGuidedWorkout,
+                    onCancelGuidedWorkout = viewModel::cancelGuidedWorkout,
+                    onFinishGuidedWorkout = viewModel::finishGuidedWorkout,
                     onSendCoachMessage = viewModel::sendCoachMessage,
                     onClearCoachChat = viewModel::clearCoachChat,
+                    onGenerateMealPlan = viewModel::generateWeeklyMealPlan,
+                    onSaveHouseholdPrefs = viewModel::saveHouseholdFoodPreferences,
+                    onToggleGroceryItem = viewModel::toggleGroceryItem,
+                    onAddCustomGroceryItem = viewModel::addCustomGroceryItem,
+                    onUncheckAllGrocery = viewModel::uncheckAllGroceryItems,
+                    onLogMeal = viewModel::logMeal,
+                    onDeleteLoggedMeal = viewModel::deleteLoggedMeal,
+                    onOpenMaxiSearch = { query ->
+                        val url = CalorieBudgetUseCase.buildMaxiSearchUrl(query)
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    },
+                    onOpenPcExpressApp = {
+                        val launchIntent = packageManager.getLaunchIntentForPackage("pc.express.grocery.pickup")
+                            ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://www.maxi.ca/fr"))
+                        runCatching { startActivity(launchIntent) }
+                    },
+                    onShareGroceryList = { formattedList ->
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Liste d'épicerie Maxi — Momentum")
+                            putExtra(Intent.EXTRA_TEXT, formattedList)
+                        }
+                        runCatching {
+                            startActivity(Intent.createChooser(shareIntent, "Partager la liste d'épicerie"))
+                        }
+                    },
                 )
             }
         }

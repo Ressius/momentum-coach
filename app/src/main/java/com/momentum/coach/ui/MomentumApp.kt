@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -22,13 +23,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.momentum.coach.domain.model.GroceryCategory
+import com.momentum.coach.domain.model.HouseholdFoodPreferences
 import com.momentum.coach.domain.model.TrainingEnvironment
 import com.momentum.coach.domain.model.UserProfile
+import com.momentum.coach.domain.model.WorkoutDay
 import com.momentum.coach.ui.chat.CoachChatScreen
 import com.momentum.coach.ui.dashboard.HomeScreen
+import com.momentum.coach.ui.nutrition.NutritionScreen
 import com.momentum.coach.ui.onboarding.OnboardingScreen
 import com.momentum.coach.ui.plan.WeeklyPlanScreen
 import com.momentum.coach.ui.settings.SettingsScreen
+import com.momentum.coach.ui.workout.ActiveWorkoutScreen
 
 private data class NavDestination(
     val label: String,
@@ -49,8 +55,21 @@ fun MomentumApp(
     onGeneratePlan: (Boolean) -> Unit,
     onAdaptDay: (Int, TrainingEnvironment, Int, String) -> Unit,
     onMarkDayCompleted: (Int, Int, String) -> Unit,
+    onStartGuidedWorkout: (WorkoutDay) -> Unit,
+    onCancelGuidedWorkout: () -> Unit,
+    onFinishGuidedWorkout: (Int, Long, Int, String, Boolean) -> Unit,
     onSendCoachMessage: (String) -> Unit,
     onClearCoachChat: () -> Unit,
+    onGenerateMealPlan: () -> Unit,
+    onSaveHouseholdPrefs: (HouseholdFoodPreferences) -> Unit,
+    onToggleGroceryItem: (String) -> Unit,
+    onAddCustomGroceryItem: (String, String, GroceryCategory) -> Unit,
+    onUncheckAllGrocery: () -> Unit,
+    onLogMeal: (String, Int, Int) -> Unit,
+    onDeleteLoggedMeal: (String) -> Unit,
+    onOpenMaxiSearch: (String) -> Unit,
+    onOpenPcExpressApp: () -> Unit,
+    onShareGroceryList: (String) -> Unit,
 ) {
     if (uiState.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -67,10 +86,22 @@ fun MomentumApp(
         return
     }
 
+    // Full-screen guided workout mode takes priority while training
+    uiState.activeGuidedWorkoutDay?.let { activeDay ->
+        ActiveWorkoutScreen(
+            workoutDay = activeDay,
+            hasWriteExercisePermission = uiState.healthPermissions.hasWriteExercisePermission,
+            onCancel = onCancelGuidedWorkout,
+            onFinishWorkout = onFinishGuidedWorkout,
+        )
+        return
+    }
+
     val destinations = listOf(
         NavDestination("Accueil", Icons.Default.Dashboard),
         NavDestination("Plan", Icons.Default.CalendarMonth),
-        NavDestination("Coach IA", Icons.Default.AutoAwesome),
+        NavDestination("Repas", Icons.Default.Restaurant),
+        NavDestination("Coach", Icons.Default.AutoAwesome),
         NavDestination("Réglages", Icons.Default.Tune),
     )
 
@@ -84,7 +115,7 @@ fun MomentumApp(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) },
+                        label = { Text(item.label, maxLines = 1) },
                     )
                 }
             }
@@ -96,9 +127,11 @@ fun MomentumApp(
                 onRecordManualWeight = onRecordManualWeight,
                 onRequestHealthPermissions = { onRequestHealthPermissions(false) },
                 onSyncHealthNow = onSyncHealthNow,
+                onStartGuidedWorkout = onStartGuidedWorkout,
                 onOpenPlan = { selectedTab = 1 },
-                onOpenCoach = { selectedTab = 2 },
-                onOpenSettings = { selectedTab = 3 },
+                onOpenNutrition = { selectedTab = 2 },
+                onOpenCoach = { selectedTab = 3 },
+                onOpenSettings = { selectedTab = 4 },
                 modifier = Modifier.padding(innerPadding),
             )
             1 -> WeeklyPlanScreen(
@@ -106,9 +139,24 @@ fun MomentumApp(
                 onGeneratePlan = onGeneratePlan,
                 onAdaptDay = onAdaptDay,
                 onMarkDayCompleted = onMarkDayCompleted,
+                onStartGuidedWorkout = onStartGuidedWorkout,
                 modifier = Modifier.padding(innerPadding),
             )
-            2 -> CoachChatScreen(
+            2 -> NutritionScreen(
+                uiState = uiState,
+                onGenerateMealPlan = onGenerateMealPlan,
+                onSaveHouseholdPrefs = onSaveHouseholdPrefs,
+                onToggleGroceryItem = onToggleGroceryItem,
+                onAddCustomGroceryItem = onAddCustomGroceryItem,
+                onUncheckAllGrocery = onUncheckAllGrocery,
+                onLogMeal = onLogMeal,
+                onDeleteLoggedMeal = onDeleteLoggedMeal,
+                onOpenMaxiSearch = onOpenMaxiSearch,
+                onOpenPcExpressApp = onOpenPcExpressApp,
+                onShareGroceryList = onShareGroceryList,
+                modifier = Modifier.padding(innerPadding),
+            )
+            3 -> CoachChatScreen(
                 uiState = uiState,
                 onSendMessage = onSendCoachMessage,
                 onClearChat = onClearCoachChat,

@@ -5,6 +5,7 @@ import com.momentum.coach.data.ai.GeminiCoachService
 import com.momentum.coach.data.firebase.MomentumFirebaseProvider
 import com.momentum.coach.data.health.HealthConnectManager
 import com.momentum.coach.data.repository.HealthDataRepository
+import com.momentum.coach.data.repository.NutritionRepository
 import com.momentum.coach.data.repository.TrainingPlanRepository
 import com.momentum.coach.data.repository.UserProfileRepository
 import com.momentum.coach.worker.HealthSyncWorker
@@ -33,6 +34,12 @@ class AppContainer(application: Application) {
     )
 
     val trainingPlanRepository: TrainingPlanRepository = TrainingPlanRepository(
+        context = application,
+        geminiCoachService = geminiCoachService,
+        firebaseProvider = firebaseProvider,
+    )
+
+    val nutritionRepository: NutritionRepository = NutritionRepository(
         context = application,
         geminiCoachService = geminiCoachService,
         firebaseProvider = firebaseProvider,

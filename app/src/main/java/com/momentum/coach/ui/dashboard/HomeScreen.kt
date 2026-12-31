@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.momentum.coach.domain.model.HealthConnectAvailability
 import com.momentum.coach.domain.model.RecoveryStatus
+import com.momentum.coach.domain.model.WorkoutDay
 import com.momentum.coach.domain.usecase.ComputeHealthSummaryUseCase
 import com.momentum.coach.domain.usecase.MilestoneCalculator
 import com.momentum.coach.ui.MomentumUiState
@@ -74,7 +75,9 @@ fun HomeScreen(
     onRecordManualWeight: (Double) -> Unit,
     onRequestHealthPermissions: () -> Unit,
     onSyncHealthNow: () -> Unit,
+    onStartGuidedWorkout: (WorkoutDay) -> Unit,
     onOpenPlan: () -> Unit,
+    onOpenNutrition: () -> Unit,
     onOpenCoach: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -572,11 +575,20 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Button(
-                        onClick = onOpenPlan,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(if (todayWorkout != null) "Voir la séance" else "Créer mon plan")
+                    if (todayWorkout != null && !todayWorkout.isRestDay && todayWorkout.exercises.isNotEmpty()) {
+                        Button(
+                            onClick = { onStartGuidedWorkout(todayWorkout) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Démarrer")
+                        }
+                    } else {
+                        Button(
+                            onClick = onOpenPlan,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(if (todayWorkout != null) "Voir la séance" else "Créer mon plan")
+                        }
                     }
                     OutlinedButton(
                         onClick = onOpenCoach,
@@ -584,6 +596,37 @@ fun HomeScreen(
                     ) {
                         Text("Coach Gemini")
                     }
+                }
+            }
+        }
+
+        // Daily Calorie Budget & 2-Person Maxi Meal Plan Shortcut
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Alimentation & Épicerie Maxi",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Budget : ${uiState.calorieBudget.consumedCaloriesKcal}/${uiState.calorieBudget.dailyCalorieBudgetKcal} kcal • ${uiState.calorieBudget.consumedProteinGrams}/${uiState.calorieBudget.dailyProteinTargetGrams}g P",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                OutlinedButton(onClick = onOpenNutrition) {
+                    Text("Repas")
                 }
             }
         }

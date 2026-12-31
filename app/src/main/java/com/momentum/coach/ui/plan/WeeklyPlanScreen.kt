@@ -62,6 +62,7 @@ fun WeeklyPlanScreen(
     onGeneratePlan: (Boolean) -> Unit,
     onAdaptDay: (dayIndex: Int, env: TrainingEnvironment, durationMinutes: Int, reason: String) -> Unit,
     onMarkDayCompleted: (dayIndex: Int, rpe: Int, notes: String) -> Unit,
+    onStartGuidedWorkout: (WorkoutDay) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val plan = uiState.activePlan
@@ -241,6 +242,7 @@ fun WeeklyPlanScreen(
             WorkoutDayDetailCard(
                 day = selectedDay,
                 isAdapting = isAdaptingThisDay,
+                onStartGuidedClick = { onStartGuidedWorkout(selectedDay) },
                 onAdaptClick = { adaptDialogDay = selectedDay },
                 onMarkCompleteClick = { completeDialogDay = selectedDay },
             )
@@ -283,6 +285,7 @@ fun WeeklyPlanScreen(
 private fun WorkoutDayDetailCard(
     day: WorkoutDay,
     isAdapting: Boolean,
+    onStartGuidedClick: () -> Unit,
     onAdaptClick: () -> Unit,
     onMarkCompleteClick: () -> Unit,
 ) {
@@ -374,6 +377,20 @@ private fun WorkoutDayDetailCard(
                 )
             }
 
+            if (!day.isRestDay && day.exercises.isNotEmpty()) {
+                Button(
+                    onClick = onStartGuidedClick,
+                    enabled = !isAdapting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                ) {
+                    Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.padding(4.dp))
+                    Text("Démarrer la séance guidée")
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -391,14 +408,14 @@ private fun WorkoutDayDetailCard(
                     Spacer(Modifier.padding(3.dp))
                     Text(if (isAdapting) "Adaptation..." else "Adapter")
                 }
-                Button(
+                OutlinedButton(
                     onClick = onMarkCompleteClick,
                     enabled = !isAdapting,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.padding(3.dp))
-                    Text(if (day.isCompleted) "Modifier RPE" else "Compléter")
+                    Text(if (day.isCompleted) "Modifier RPE" else "Valider RPE")
                 }
             }
         }
