@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.momentum.coach.domain.model.ExercisePrescription
 import com.momentum.coach.domain.model.WorkoutDay
+import com.momentum.coach.ui.components.ExerciseDetailSheet
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -69,6 +71,7 @@ import kotlinx.coroutines.delay
  * - Keeps screen awake during the workout
  * - Live workout stopwatch + Pause/Resume
  * - Interactive set-by-set checkmarks that automatically trigger the rest countdown timer
+ * - Tap info icon on any exercise to view posture diagram, steps, and YouTube demo
  * - Haptic pulse when rest completes
  * - Post-workout RPE + notes + Health Connect export toggle (to avoid Pixel Watch duplicates)
  */
@@ -85,6 +88,7 @@ fun ActiveWorkoutScreen(
         notes: String,
         exportToHealthConnect: Boolean,
     ) -> Unit,
+    onOpenExerciseVideo: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -103,6 +107,7 @@ fun ActiveWorkoutScreen(
     var restRemainingSeconds by remember { mutableIntStateOf(0) }
     var restTotalSeconds by remember { mutableIntStateOf(60) }
     var showFinishDialog by remember { mutableStateOf(false) }
+    var selectedExerciseForDetail by remember { mutableStateOf<ExercisePrescription?>(null) }
 
     // Track completed sets per exercise ID
     val completedSetsByExercise = remember(workoutDay.dayIndex) {
@@ -326,6 +331,7 @@ fun ActiveWorkoutScreen(
                     index = idx + 1,
                     exercise = exercise,
                     completedSets = completedSetsByExercise[exercise.id].orEmpty(),
+                    onShowDetails = { selectedExerciseForDetail = exercise },
                     onToggleSet = { setNumber ->
                         val current = completedSetsByExercise[exercise.id].orEmpty()
                         val wasDone = setNumber in current
@@ -356,6 +362,14 @@ fun ActiveWorkoutScreen(
         }
     }
 
+    selectedExerciseForDetail?.let { exercise ->
+        ExerciseDetailSheet(
+            exercise = exercise,
+            onDismiss = { selectedExerciseForDetail = null },
+            onWatchVideo = onOpenExerciseVideo,
+        )
+    }
+
     if (showFinishDialog) {
         var rpe by remember { mutableIntStateOf(workoutDay.intensityRpeTarget) }
         var notes by remember { mutableStateOf("") }
@@ -368,7 +382,7 @@ fun ActiveWorkoutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Durée : ${formatClock(elapsedSeconds)} • $completedSetsCount/$totalSets séries complétées",
+                        text = "Durée : ${formatClock(elapsedSeconds)} · $completedSetsCount/$totalSets séries complétées",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -423,6 +437,7 @@ fun ActiveWorkoutScreen(
                             exportToHealthConnect,
                         )
                     },
+                    shape = RoundedCornerShape(999.dp),
                 ) {
                     Text("Enregistrer")
                 }
@@ -442,6 +457,7 @@ private fun GuidedExerciseCard(
     index: Int,
     exercise: ExercisePrescription,
     completedSets: Set<Int>,
+    onShowDetails: () -> Unit,
     onToggleSet: (Int) -> Unit,
 ) {
     val allDone = completedSets.size >= exercise.sets
@@ -471,10 +487,17 @@ private fun GuidedExerciseCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onShowDetails, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = "Détails et vidéo pour ${exercise.name}",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 if (allDone) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
+                        contentDescription = "Exercice complété",
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }

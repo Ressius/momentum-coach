@@ -1,5 +1,6 @@
 package com.momentum.coach.ui.plan
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -32,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,7 +53,9 @@ import androidx.compose.ui.unit.dp
 import com.momentum.coach.domain.model.ExercisePrescription
 import com.momentum.coach.domain.model.TrainingEnvironment
 import com.momentum.coach.domain.model.WorkoutDay
+import com.momentum.coach.domain.usecase.WorkoutScheduleUseCase
 import com.momentum.coach.ui.MomentumUiState
+import com.momentum.coach.ui.components.ExerciseDetailSheet
 import com.momentum.coach.ui.components.MomentumCard
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -57,10 +64,12 @@ import kotlin.math.roundToInt
 @Composable
 fun WeeklyPlanScreen(
     uiState: MomentumUiState,
-    onGeneratePlan: (Boolean) -> Unit,
+    onGeneratePlan: (advanceWeek: Boolean, unavailableDays: Set<Int>, sessionsPerWeek: Int, weekNote: String) -> Unit,
+    onSwapWorkoutDays: (fromDayIndex: Int, toDayIndex: Int) -> Unit,
     onAdaptDay: (dayIndex: Int, env: TrainingEnvironment, durationMinutes: Int, reason: String) -> Unit,
     onMarkDayCompleted: (dayIndex: Int, rpe: Int, notes: String) -> Unit,
     onStartGuidedWorkout: (WorkoutDay) -> Unit,
+    onOpenExerciseVideo: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val plan = uiState.activePlan
@@ -68,6 +77,9 @@ fun WeeklyPlanScreen(
     var selectedDayIndex by rememberSaveable { mutableIntStateOf(todayDayIndex) }
     var adaptDialogDay by remember { mutableStateOf<WorkoutDay?>(null) }
     var completeDialogDay by remember { mutableStateOf<WorkoutDay?>(null) }
+    var moveDialogDay by remember { mutableStateOf<WorkoutDay?>(null) }
+    var selectedExerciseForDetail by remember { mutableStateOf<ExercisePrescription?>(null) }
+    var pendingGenerateAdvanceWeek by remember { mutableStateOf<Boolean?>(null) }
 
     Column(
         modifier = modifier
@@ -89,7 +101,7 @@ fun WeeklyPlanScreen(
                 )
                 Text(
                     text = if (uiState.isCloudGeminiAvailable) {
-                        "Propulsé par Gemini (gemini-helium)"
+                        "Propulsé par Gemini AI (gemini-4-hydrogen)"
                     } else {
                         "Moteur adaptatif local (prêt pour Gemini Cloud)"
                     },
@@ -115,12 +127,12 @@ fun WeeklyPlanScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Momentum va bâtir un plan sur 7 jours adapté à ton profil (${uiState.profile.sessionsPerWeek}x ${uiState.profile.sessionDurationMinutes} min), à tes lieux (Maison, Gym, Extérieur) et à tes données Health Connect.",
+                    text = "Choisis tes jours indisponibles et laisse Momentum bâtir un plan sur 7 jours adapté à ton profil (${uiState.profile.sessionsPerWeek}× ${uiState.profile.sessionDurationMinutes} min), à tes lieux et à tes données Health Connect.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Button(
-                    onClick = { onGeneratePlan(false) },
+                    onClick = { pendingGenerateAdvanceWeek = false },
                     enabled = !uiState.isGeneratingPlan,
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
@@ -129,7 +141,7 @@ fun WeeklyPlanScreen(
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
                     Spacer(Modifier.padding(4.dp))
-                    Text(if (uiState.isGeneratingPlan) "Génération en cours..." else "Générer la Semaine 1")
+                    Text(if (uiState.isGeneratingPlan) "Génération en cours..." else "Configurer & Générer Semaine 1")
                 }
             }
             return@Column
@@ -167,12 +179,33 @@ fun WeeklyPlanScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
 
+            if (uiState.profile.unavailableDayIndices.isNotEmpty()) {
+                val blockedText = uiState.profile.unavailableDayIndices
+                    .sorted()
+                    .joinToString(", ") { WorkoutScheduleUseCase.shortDayLabel(it) }
+                Text(
+                    text = "Jours indisponibles bloqués : $blockedText",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Text(
+                text = "Source : ${plan.generatedBy}",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (plan.generatedBy.startsWith("Gemini")) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.secondary
+                },
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedButton(
-                    onClick = { onGeneratePlan(false) },
+                    onClick = { pendingGenerateAdvanceWeek = false },
                     enabled = !uiState.isGeneratingPlan,
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
@@ -184,7 +217,7 @@ fun WeeklyPlanScreen(
                     Text("Réajuster")
                 }
                 Button(
-                    onClick = { onGeneratePlan(true) },
+                    onClick = { pendingGenerateAdvanceWeek = true },
                     enabled = !uiState.isGeneratingPlan,
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
@@ -210,7 +243,7 @@ fun WeeklyPlanScreen(
                 val label = buildString {
                     append(day.dayName.take(3))
                     if (day.isCompleted) append(" ✓")
-                    else if (day.isRestDay) append(" •")
+                    else if (day.isRestDay) append(" ·")
                 }
                 FilterChip(
                     selected = isSelected,
@@ -229,17 +262,45 @@ fun WeeklyPlanScreen(
                 isAdapting = isAdaptingThisDay,
                 onStartGuidedClick = { onStartGuidedWorkout(selectedDay) },
                 onAdaptClick = { adaptDialogDay = selectedDay },
+                onMoveDayClick = { moveDialogDay = selectedDay },
                 onMarkCompleteClick = { completeDialogDay = selectedDay },
+                onExerciseClick = { selectedExerciseForDetail = it },
             )
         }
 
-        Text(
-            text = "Source du plan : ${plan.generatedBy}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
         Spacer(Modifier.height(12.dp))
+    }
+
+    pendingGenerateAdvanceWeek?.let { advanceWeek ->
+        GenerateWeekDialog(
+            targetWeekNumber = when {
+                plan == null -> 1
+                advanceWeek -> plan.weekNumber + 1
+                else -> plan.weekNumber
+            },
+            initialUnavailableDays = uiState.profile.unavailableDayIndices,
+            initialSessionsPerWeek = uiState.profile.sessionsPerWeek,
+            isCloudGemini = uiState.isCloudGeminiAvailable,
+            onDismiss = { pendingGenerateAdvanceWeek = null },
+            onConfirm = { unavailableDays, sessionsCount, note ->
+                onGeneratePlan(advanceWeek, unavailableDays, sessionsCount, note)
+                pendingGenerateAdvanceWeek = null
+            },
+        )
+    }
+
+    moveDialogDay?.let { sourceDay ->
+        val allDays = plan?.days?.sortedBy { it.dayIndex }.orEmpty()
+        MoveWorkoutDayDialog(
+            sourceDay = sourceDay,
+            allDays = allDays,
+            onDismiss = { moveDialogDay = null },
+            onSelectTargetDay = { targetDayIndex ->
+                onSwapWorkoutDays(sourceDay.dayIndex, targetDayIndex)
+                selectedDayIndex = targetDayIndex
+                moveDialogDay = null
+            },
+        )
     }
 
     adaptDialogDay?.let { targetDay ->
@@ -263,16 +324,25 @@ fun WeeklyPlanScreen(
             },
         )
     }
+
+    selectedExerciseForDetail?.let { exercise ->
+        ExerciseDetailSheet(
+            exercise = exercise,
+            onDismiss = { selectedExerciseForDetail = null },
+            onWatchVideo = onOpenExerciseVideo,
+        )
+    }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkoutDayDetailCard(
     day: WorkoutDay,
     isAdapting: Boolean,
     onStartGuidedClick: () -> Unit,
     onAdaptClick: () -> Unit,
+    onMoveDayClick: () -> Unit,
     onMarkCompleteClick: () -> Unit,
+    onExerciseClick: (ExercisePrescription) -> Unit,
 ) {
     MomentumCard(cornerRadius = 22.dp, contentPadding = 18.dp) {
         Row(
@@ -307,15 +377,21 @@ private fun WorkoutDayDetailCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "${day.estimatedDurationMinutes} min · RPE cible ${day.intensityRpeTarget}/10",
+                text = if (day.isRestDay && day.estimatedDurationMinutes == 0) {
+                    "Repos complet"
+                } else {
+                    "${day.estimatedDurationMinutes} min · RPE cible ${day.intensityRpeTarget}/10"
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            AssistChip(
-                onClick = onAdaptClick,
-                leadingIcon = { Icon(Icons.Default.FitnessCenter, null, Modifier.size(16.dp)) },
-                label = { Text(day.environment.label) },
-            )
+            if (!day.isRestDay) {
+                AssistChip(
+                    onClick = onAdaptClick,
+                    leadingIcon = { Icon(Icons.Default.FitnessCenter, null, Modifier.size(16.dp)) },
+                    label = { Text(day.environment.label) },
+                )
+            }
         }
 
         Text(
@@ -324,16 +400,26 @@ private fun WorkoutDayDetailCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        HorizontalDivider()
+        if (day.exercises.isNotEmpty()) {
+            HorizontalDivider()
+            Text(
+                text = "Touche un exercice pour voir les étapes, le schéma et la vidéo",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
 
-        day.exercises.forEachIndexed { idx, exercise ->
-            ExerciseItemRow(index = idx + 1, exercise = exercise)
-            if (idx < day.exercises.lastIndex) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            day.exercises.forEachIndexed { idx, exercise ->
+                ExerciseItemRow(
+                    index = idx + 1,
+                    exercise = exercise,
+                    onClick = { onExerciseClick(exercise) },
+                )
+                if (idx < day.exercises.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                }
             }
+            HorizontalDivider()
         }
-
-        HorizontalDivider()
 
         Text(
             text = "Retour au calme : ${day.cooldownSummary}",
@@ -368,8 +454,20 @@ private fun WorkoutDayDetailCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            OutlinedButton(
+                onClick = onMoveDayClick,
+                enabled = !isAdapting,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+            ) {
+                Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.padding(2.dp))
+                Text("Déplacer", maxLines = 1)
+            }
             OutlinedButton(
                 onClick = onAdaptClick,
                 enabled = !isAdapting,
@@ -383,28 +481,41 @@ private fun WorkoutDayDetailCard(
                 } else {
                     Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.padding(3.dp))
-                Text(if (isAdapting) "Adaptation..." else "Adapter")
+                Spacer(Modifier.padding(2.dp))
+                Text(if (isAdapting) "..." else "Adapter", maxLines = 1)
             }
+        }
+
+        if (!day.isRestDay) {
             OutlinedButton(
                 onClick = onMarkCompleteClick,
                 enabled = !isAdapting,
                 shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(48.dp),
             ) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.padding(3.dp))
-                Text(if (day.isCompleted) "Modifier RPE" else "Valider RPE")
+                Text(if (day.isCompleted) "Modifier RPE & notes" else "Valider la séance (RPE)")
             }
         }
     }
 }
 
 @Composable
-private fun ExerciseItemRow(index: Int, exercise: ExercisePrescription) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun ExerciseItemRow(
+    index: Int,
+    exercise: ExercisePrescription,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -417,14 +528,14 @@ private fun ExerciseItemRow(index: Int, exercise: ExercisePrescription) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${exercise.sets} x ${exercise.repsOrDuration}",
+                text = "${exercise.sets} × ${exercise.repsOrDuration}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
             )
         }
         Text(
-            text = "${exercise.muscleGroup} • ${exercise.suggestedLoad} • Repos ${exercise.restSeconds}s",
+            text = "${exercise.muscleGroup} · ${exercise.suggestedLoad} · Repos ${exercise.restSeconds}s",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary,
         )
@@ -433,7 +544,194 @@ private fun ExerciseItemRow(index: Int, exercise: ExercisePrescription) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = "Détails, schéma & vidéo",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Icon(
+                imageVector = Icons.Default.PlayCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GenerateWeekDialog(
+    targetWeekNumber: Int,
+    initialUnavailableDays: Set<Int>,
+    initialSessionsPerWeek: Int,
+    isCloudGemini: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (unavailableDays: Set<Int>, sessionsPerWeek: Int, weekNote: String) -> Unit,
+) {
+    var unavailableDays by remember { mutableStateOf(initialUnavailableDays) }
+    val maxAvailableSessions = (7 - unavailableDays.size).coerceIn(1, 6)
+    var sessionsPerWeek by remember { mutableIntStateOf(initialSessionsPerWeek.coerceAtMost(maxAvailableSessions)) }
+    var weekNote by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Générer la Semaine $targetWeekNumber") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Sélectionne les jours où tu es INDISPONIBLE pour t'entraîner cette semaine :",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    (1..7).forEach { dayIdx ->
+                        val isBlocked = dayIdx in unavailableDays
+                        FilterChip(
+                            selected = isBlocked,
+                            onClick = {
+                                val next = if (isBlocked) {
+                                    unavailableDays - dayIdx
+                                } else if (unavailableDays.size < 6) {
+                                    unavailableDays + dayIdx
+                                } else {
+                                    unavailableDays
+                                }
+                                unavailableDays = next
+                                val newMax = (7 - next.size).coerceIn(1, 6)
+                                if (sessionsPerWeek > newMax) sessionsPerWeek = newMax
+                            },
+                            label = {
+                                Text(
+                                    if (isBlocked) "${WorkoutScheduleUseCase.shortDayLabel(dayIdx)} (Indispo)"
+                                    else WorkoutScheduleUseCase.shortDayLabel(dayIdx),
+                                )
+                            },
+                        )
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Séances actives", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = "$sessionsPerWeek / $maxAvailableSessions jours dispo",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (maxAvailableSessions > 1) {
+                    Slider(
+                        value = sessionsPerWeek.toFloat().coerceIn(1f, maxAvailableSessions.toFloat()),
+                        onValueChange = { sessionsPerWeek = it.roundToInt().coerceIn(1, maxAvailableSessions) },
+                        valueRange = 1f..maxAvailableSessions.toFloat(),
+                        steps = (maxAvailableSessions - 2).coerceAtLeast(0),
+                    )
+                }
+
+                OutlinedTextField(
+                    value = weekNote,
+                    onValueChange = { weekNote = it },
+                    label = { Text("Consigne pour Gemini (optionnel)") },
+                    placeholder = { Text("Ex : Plus de cardio, épaules un peu fatiguées") },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 2,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(unavailableDays, sessionsPerWeek, weekNote.trim()) },
+                shape = RoundedCornerShape(999.dp),
+            ) {
+                Text(if (isCloudGemini) "Générer avec Gemini" else "Générer la semaine")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
+        },
+    )
+}
+
+@Composable
+private fun MoveWorkoutDayDialog(
+    sourceDay: WorkoutDay,
+    allDays: List<WorkoutDay>,
+    onDismiss: () -> Unit,
+    onSelectTargetDay: (targetDayIndex: Int) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Déplacer ${sourceDay.dayName}") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Choisis la journée avec laquelle échanger « ${sourceDay.title} » :",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                allDays.filter { it.dayIndex != sourceDay.dayIndex }.forEach { candidate ->
+                    Surface(
+                        onClick = { onSelectTargetDay(candidate.dayIndex) },
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = candidate.dayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = candidate.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.SwapHoriz,
+                                contentDescription = "Échanger avec ${candidate.dayName}",
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
+        },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -445,7 +743,7 @@ private fun AdaptWorkoutDialog(
 ) {
     var selectedEnv by remember { mutableStateOf(day.environment) }
     var duration by remember { mutableIntStateOf(day.estimatedDurationMinutes.coerceIn(20, 75)) }
-    var reason by remember { mutableStateOf("Changement d'environnement") }
+    var reason by remember { mutableStateOf("Changement de lieu") }
 
     val quickReasons = listOf(
         "Changement de lieu",
@@ -503,7 +801,10 @@ private fun AdaptWorkoutDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(selectedEnv, duration, reason) }) {
+            Button(
+                onClick = { onConfirm(selectedEnv, duration, reason) },
+                shape = RoundedCornerShape(999.dp),
+            ) {
                 Text("Adapter avec IA")
             }
         },
@@ -555,7 +856,10 @@ private fun CompleteWorkoutDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(rpe, notes) }) {
+            Button(
+                onClick = { onConfirm(rpe, notes) },
+                shape = RoundedCornerShape(999.dp),
+            ) {
                 Text("Valider")
             }
         },

@@ -61,6 +61,7 @@ class GeminiCoachService(
         trajectory: TrajectorySummary,
         weekNumber: Int,
         previousPlan: WeeklyTrainingPlan? = null,
+        weekNote: String = "",
     ): WeeklyTrainingPlan {
         if (!isCloudGeminiAvailable) {
             return LocalAdaptivePlanGenerator.generateWeeklyPlan(
@@ -68,47 +69,58 @@ class GeminiCoachService(
                 health = health,
                 trajectory = trajectory,
                 weekNumber = weekNumber,
+                sourceLabel = "Moteur local (Firebase non configuré)",
             )
         }
 
-        return try {
-            val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
-            val model = ai.generativeModel(
-                modelName = DEFAULT_MODEL,
-                generationConfig = generationConfig {
-                    temperature = 0.4f
-                    responseMimeType = "application/json"
-                    responseSchema = weeklyPlanSchema()
-                },
-                systemInstruction = content {
-                    text(COACH_SYSTEM_INSTRUCTION)
-                },
-            )
+        val prompt = buildWeeklyPlanPrompt(profile, health, trajectory, weekNumber, previousPlan, weekNote)
+        var lastError: Throwable? = null
 
-            val prompt = buildWeeklyPlanPrompt(profile, health, trajectory, weekNumber, previousPlan)
-            val response = model.generateContent(prompt)
-            val rawJson = response.text?.trim()
-                ?: throw IllegalStateException("Empty Gemini JSON response")
+        for (modelName in MODEL_CANDIDATES) {
+            try {
+                val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
+                val model = ai.generativeModel(
+                    modelName = modelName,
+                    generationConfig = generationConfig {
+                        responseMimeType = "application/json"
+                        responseSchema = weeklyPlanSchema()
+                    },
+                    systemInstruction = content {
+                        text(COACH_SYSTEM_INSTRUCTION)
+                    },
+                )
 
-            val dto = json.decodeFromString<GeminiWeeklyPlanDto>(rawJson)
-            val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            val mappedPlan = dto.toDomain(
-                weekNumber = weekNumber,
-                weekStartIso = monday.toString(),
-                modelLabel = "Gemini ($DEFAULT_MODEL)",
-            )
+                val response = model.generateContent(prompt)
+                val rawJson = sanitizeJsonOutput(response.text)
+                    ?: throw IllegalStateException("Réponse JSON vide de $modelName")
 
-            SafetyGuardrailsUseCase.sanitizeWeeklyPlan(mappedPlan, profile, health, trajectory)
-        } catch (e: Exception) {
-            Log.w(TAG, "Gemini weekly plan fallback to local adaptive generator", e)
-            LocalAdaptivePlanGenerator.generateWeeklyPlan(
-                profile = profile,
-                health = health,
-                trajectory = trajectory,
-                weekNumber = weekNumber,
-                sourceLabel = "Moteur local (secours hors-ligne)",
-            )
+                val dto = json.decodeFromString<GeminiWeeklyPlanDto>(rawJson)
+                if (dto.days.isEmpty()) {
+                    throw IllegalStateException("Liste des jours vide dans la réponse de $modelName")
+                }
+
+                val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                val mappedPlan = dto.toDomain(
+                    weekNumber = weekNumber,
+                    weekStartIso = monday.toString(),
+                    modelLabel = "Gemini AI ($modelName)",
+                )
+
+                return SafetyGuardrailsUseCase.sanitizeWeeklyPlan(mappedPlan, profile, health, trajectory)
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini weekly plan attempt failed on model=$modelName", e)
+                lastError = e
+            }
         }
+
+        val reason = formatFriendlyError(lastError)
+        return LocalAdaptivePlanGenerator.generateWeeklyPlan(
+            profile = profile,
+            health = health,
+            trajectory = trajectory,
+            weekNumber = weekNumber,
+            sourceLabel = "Secours local ($reason)",
+        )
     }
 
     suspend fun adaptSingleWorkout(
@@ -131,48 +143,51 @@ class GeminiCoachService(
             )
         }
 
-        return try {
-            val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
-            val model = ai.generativeModel(
-                modelName = DEFAULT_MODEL,
-                generationConfig = generationConfig {
-                    temperature = 0.4f
-                    responseMimeType = "application/json"
-                    responseSchema = workoutDaySchema()
-                },
-                systemInstruction = content {
-                    text(COACH_SYSTEM_INSTRUCTION)
-                },
-            )
-
-            val prompt = buildString {
-                appendLine(buildAthleteContext(profile, health, trajectory, null))
-                appendLine()
-                appendLine("MISSION : Adapte UNIQUEMENT cette séance pour aujourd'hui (${originalDay.dayName}, index ${originalDay.dayIndex}).")
-                appendLine("- Séance initiale : ${originalDay.title} (${originalDay.focusArea}, ${originalDay.estimatedDurationMinutes} min)")
-                appendLine("- Nouvel environnement demandé : ${targetEnvironment.name} (${targetEnvironment.label})")
-                appendLine("- Durée cible : $targetDurationMinutes minutes")
-                appendLine("- Raison / contexte utilisateur : $userReason")
-                appendLine("Retourne uniquement l'objet JSON WorkoutDay en français québécois/standard clair et motivant.")
-            }
-
-            val response = model.generateContent(prompt)
-            val rawJson = response.text?.trim()
-                ?: throw IllegalStateException("Empty Gemini single-day JSON")
-            val dto = json.decodeFromString<GeminiWorkoutDayDto>(rawJson)
-            val mapped = dto.toDomain(fallbackDayIndex = originalDay.dayIndex, fallbackDayName = originalDay.dayName)
-            SafetyGuardrailsUseCase.sanitizeSingleWorkout(mapped, profile, health)
-        } catch (e: Exception) {
-            Log.w(TAG, "Gemini single-day adaptation fallback to local engine", e)
-            LocalAdaptivePlanGenerator.adaptWorkoutDay(
-                originalDay = originalDay,
-                targetEnvironment = targetEnvironment,
-                targetDurationMinutes = targetDurationMinutes,
-                reason = userReason,
-                profile = profile,
-                health = health,
-            )
+        val prompt = buildString {
+            appendLine(buildAthleteContext(profile, health, trajectory, null))
+            appendLine()
+            appendLine("MISSION : Adapte UNIQUEMENT cette séance pour aujourd'hui (${originalDay.dayName}, index ${originalDay.dayIndex}).")
+            appendLine("- Séance initiale : ${originalDay.title} (${originalDay.focusArea}, ${originalDay.estimatedDurationMinutes} min)")
+            appendLine("- Nouvel environnement demandé : ${targetEnvironment.name} (${targetEnvironment.label})")
+            appendLine("- Durée cible : $targetDurationMinutes minutes")
+            appendLine("- Raison / contexte utilisateur : $userReason")
+            appendLine("Pour chaque exercice, remplis executionSteps (3-4 étapes concrètes), commonMistakeToAvoid, breathingTip et videoSearchQuery.")
+            appendLine("Retourne uniquement l'objet JSON WorkoutDay en français clair et motivant.")
         }
+
+        for (modelName in MODEL_CANDIDATES) {
+            try {
+                val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
+                val model = ai.generativeModel(
+                    modelName = modelName,
+                    generationConfig = generationConfig {
+                        responseMimeType = "application/json"
+                        responseSchema = workoutDaySchema()
+                    },
+                    systemInstruction = content {
+                        text(COACH_SYSTEM_INSTRUCTION)
+                    },
+                )
+
+                val response = model.generateContent(prompt)
+                val rawJson = sanitizeJsonOutput(response.text)
+                    ?: throw IllegalStateException("Empty Gemini single-day JSON")
+                val dto = json.decodeFromString<GeminiWorkoutDayDto>(rawJson)
+                val mapped = dto.toDomain(fallbackDayIndex = originalDay.dayIndex, fallbackDayName = originalDay.dayName)
+                return SafetyGuardrailsUseCase.sanitizeSingleWorkout(mapped, profile, health)
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini single-day adaptation failed on model=$modelName", e)
+            }
+        }
+
+        return LocalAdaptivePlanGenerator.adaptWorkoutDay(
+            originalDay = originalDay,
+            targetEnvironment = targetEnvironment,
+            targetDurationMinutes = targetDurationMinutes,
+            reason = userReason,
+            profile = profile,
+            health = health,
+        )
     }
 
     fun streamCoachReply(
@@ -196,49 +211,55 @@ class GeminiCoachService(
             return@flow
         }
 
-        try {
-            val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
-            val contextInstruction = buildString {
-                appendLine(COACH_SYSTEM_INSTRUCTION)
-                appendLine()
-                appendLine("DONNÉES EN DIRECT DE L'UTILISATEUR :")
-                appendLine(buildAthleteContext(profile, health, trajectory, activePlan))
-            }
-
-            val model = ai.generativeModel(
-                modelName = DEFAULT_MODEL,
-                systemInstruction = content { text(contextInstruction) },
-            )
-
-            val chatHistory = history.takeLast(10).map { msg ->
-                content(role = if (msg.isFromUser) "user" else "model") {
-                    text(msg.text)
-                }
-            }
-
-            val chat = model.startChat(history = chatHistory)
-            var accumulated = ""
-            chat.sendMessageStream(userMessage).collect { chunk ->
-                val delta = chunk.text.orEmpty()
-                if (delta.isNotEmpty()) {
-                    accumulated += delta
-                    emit(accumulated)
-                }
-            }
-            if (accumulated.isBlank()) {
-                emit("Je n'ai pas reçu de réponse complète. Réessaie dans un instant.")
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Gemini chat stream fallback to local reply", e)
-            val fallback = LocalAdaptivePlanGenerator.buildOfflineCoachReply(
-                userMessage = userMessage,
-                profile = profile,
-                health = health,
-                trajectory = trajectory,
-                activePlan = activePlan,
-            )
-            emit("$fallback\n\n_(Mode secours local : vérifie ta connexion réseau ou Firebase App Check.)_")
+        val contextInstruction = buildString {
+            appendLine(COACH_SYSTEM_INSTRUCTION)
+            appendLine()
+            appendLine("DONNÉES EN DIRECT DE L'UTILISATEUR :")
+            appendLine(buildAthleteContext(profile, health, trajectory, activePlan))
         }
+
+        val chatHistory = history.takeLast(10).map { msg ->
+            content(role = if (msg.isFromUser) "user" else "model") {
+                text(msg.text)
+            }
+        }
+
+        var lastError: Throwable? = null
+        for (modelName in MODEL_CANDIDATES) {
+            try {
+                val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
+                val model = ai.generativeModel(
+                    modelName = modelName,
+                    systemInstruction = content { text(contextInstruction) },
+                )
+
+                val chat = model.startChat(history = chatHistory)
+                var accumulated = ""
+                chat.sendMessageStream(userMessage).collect { chunk ->
+                    val delta = chunk.text.orEmpty()
+                    if (delta.isNotEmpty()) {
+                        accumulated += delta
+                        emit(accumulated)
+                    }
+                }
+                if (accumulated.isNotBlank()) {
+                    return@flow
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini chat stream failed on model=$modelName", e)
+                lastError = e
+            }
+        }
+
+        val fallback = LocalAdaptivePlanGenerator.buildOfflineCoachReply(
+            userMessage = userMessage,
+            profile = profile,
+            health = health,
+            trajectory = trajectory,
+            activePlan = activePlan,
+        )
+        val reason = formatFriendlyError(lastError)
+        emit("$fallback\n\n_(Mode secours local : $reason)_")
     }
 
     private fun buildWeeklyPlanPrompt(
@@ -247,17 +268,32 @@ class GeminiCoachService(
         trajectory: TrajectorySummary,
         weekNumber: Int,
         previousPlan: WeeklyTrainingPlan?,
+        weekNote: String,
     ): String = buildString {
+        val blocked = profile.unavailableDayIndices.filter { it in 1..7 }.sorted()
+        val availableCount = 7 - blocked.size
+        val activeSessions = profile.sessionsPerWeek.coerceIn(1, 6).coerceAtMost(availableCount)
+
         appendLine(buildAthleteContext(profile, health, trajectory, previousPlan))
         appendLine()
         appendLine("MISSION : Génère un plan d'entraînement complet sur 7 jours (Lundi=1 à Dimanche=7) pour la SEMAINE $weekNumber.")
         appendLine("RÈGLES IMPÉRATIVES :")
-        appendLine("1. Exactement ${profile.sessionsPerWeek} jours d'entraînement actif (isRestDay=false) et ${7 - profile.sessionsPerWeek} jours de repos/récupération active (isRestDay=true).")
-        appendLine("2. Varie les environnements uniquement parmi : ${profile.preferredEnvironments.joinToString { it.name }}.")
-        appendLine("3. Respecte la durée cible de ${profile.sessionDurationMinutes} min et la progression '${profile.progressionStyle.title}'.")
-        appendLine("4. Protège les articulations (pas de sauts/course à fort impact au départ à ${profile.currentWeightLbs} lb).")
-        appendLine("5. Dans adjustmentRationale, explique concrètement en français comment tu as tenu compte du poids lissé 7j, du sommeil, de la FC repos et du score de récupération (${health.recoveryScore}/100).")
-        appendLine("6. Tous les textes doivent être en français clair, naturel et encourageant.")
+        appendLine("1. Exactement $activeSessions jours d'entraînement actif (isRestDay=false) et ${7 - activeSessions} jours de repos/récupération active (isRestDay=true).")
+        if (blocked.isNotEmpty()) {
+            val blockedLabels = blocked.joinToString { "${com.momentum.coach.domain.usecase.WorkoutScheduleUseCase.dayNameForIndex(it)} ($it)" }
+            appendLine("2. JOURS INDISPONIBLES (OBLIGATOIREMENT isRestDay=true, aucun exercice actif) : $blockedLabels.")
+        } else {
+            appendLine("2. Aucun jour bloqué cette semaine — répartis les séances de façon équilibrée.")
+        }
+        appendLine("3. Varie les environnements uniquement parmi : ${profile.preferredEnvironments.joinToString { it.name }}.")
+        appendLine("4. Respecte la durée cible de ${profile.sessionDurationMinutes} min et la progression '${profile.progressionStyle.title}'.")
+        appendLine("5. Protège les articulations (pas de sauts/course à fort impact au départ à ${profile.currentWeightLbs} lb).")
+        appendLine("6. Pour CHAQUE exercice actif, fournis des instructions détaillées : `executionSteps` (3 à 4 étapes concrètes position/mouvement/tempo), `commonMistakeToAvoid`, `breathingTip` et `videoSearchQuery` (requête courte YouTube pour voir la bonne technique).")
+        appendLine("7. Dans adjustmentRationale, explique concrètement en français comment tu as tenu compte du poids lissé 7j, du sommeil, de la FC repos et du score de récupération (${health.recoveryScore}/100).")
+        if (weekNote.isNotBlank()) {
+            appendLine("8. DEMANDE SPÉCIALE DE L'UTILISATEUR CETTE SEMAINE : $weekNote")
+        }
+        appendLine("Tous les textes doivent être en français clair, naturel et encourageant.")
     }
 
     private fun buildAthleteContext(
@@ -323,6 +359,13 @@ class GeminiCoachService(
                         "suggestedLoad" to Schema.string("Charge ou intensité conseillée"),
                         "coachingCue" to Schema.string("Consigne technique courte et sécuritaire"),
                         "isLowImpact" to Schema.boolean("true si faible impact articulaire"),
+                        "executionSteps" to Schema.array(
+                            items = Schema.string("Étape concrète d'exécution (position, mouvement, contrôle)"),
+                            description = "3 à 4 étapes claires d'exécution en français",
+                        ),
+                        "commonMistakeToAvoid" to Schema.string("Erreur fréquente à éviter en 1 phrase"),
+                        "breathingTip" to Schema.string("Conseil de respiration pendant le mouvement"),
+                        "videoSearchQuery" to Schema.string("Requête courte YouTube pour voir une démo vidéo propre"),
                     ),
                 ),
             ),
@@ -342,57 +385,92 @@ class GeminiCoachService(
             )
         }
 
-        return try {
-            val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
-            val model = ai.generativeModel(
-                modelName = DEFAULT_MODEL,
-                generationConfig = generationConfig {
-                    temperature = 0.45f
-                    responseMimeType = "application/json"
-                    responseSchema = weeklyMealPlanSchema()
-                },
-                systemInstruction = content {
-                    text(COACH_SYSTEM_INSTRUCTION)
-                },
-            )
+        val partner = prefs.partnerName.ifBlank { "Ma conjointe" }
+        val prompt = buildString {
+            appendLine("MISSION : Génère un plan alimentaire complet sur 7 jours (Lundi=1 à Dimanche=7) pour 2 PERSONNES au Québec (${profile.displayName} et $partner), ainsi que la LISTE D'ÉPICERIE CONSOLIDÉE pour faire la commande chez Maxi (PC Express).")
+            appendLine()
+            appendLine("PARAMÈTRES DU FOYER :")
+            appendLine("- Budget calorique quotidien pour ${profile.displayName} : ~${budget.dailyCalorieBudgetKcal} kcal/j et ${budget.dailyProteinTargetGrams} g protéines/j (perte de poids durable à partir de ${profile.currentWeightLbs} lb)")
+            appendLine("- Repère quotidien pour $partner : ~${prefs.partnerDailyCaloriesTarget} kcal/j")
+            appendLine("- Cuisiner un seul plat commun avec portions ajustées pour chacun : ${prefs.cookOnceForTwo}")
+            appendLine("- Style culinaire : ${prefs.preferredStyle.label}")
+            appendLine("- Temps de préparation max en semaine : ${prefs.maxPrepMinutesWeekday} min")
+            appendLine("- Budget épicerie hebdo visé (Maxi CAD) : ~${prefs.weeklyGroceryBudgetCad} $")
+            appendLine("- Aliments à éviter / allergies : ${prefs.dislikedOrAllergicFoods.ifBlank { "Aucun" }}")
+            appendLine()
+            appendLine("RÈGLES :")
+            appendLine("1. Utilise des ingrédients faciles à trouver chez Maxi au Québec (Choix du Président / Sans Nom / frais).")
+            appendLine("2. Réutilise intelligemment les ingrédients et les restes pour éviter le gaspillage et respecter le budget.")
+            appendLine("3. Pour chaque repas, précise clairement `yourPortionNote` et `partnerPortionNote`.")
+            appendLine("4. Dans `groceryItems`, consolide les quantités totales pour 2 personnes et indique dans `searchQueryForMaxi` un terme court propre pour la recherche sur maxi.ca (ex: 'poitrine de poulet', 'yogourt grec 0%', 'brocoli').")
+        }
 
-            val partner = prefs.partnerName.ifBlank { "Ma conjointe" }
-            val prompt = buildString {
-                appendLine("MISSION : Génère un plan alimentaire complet sur 7 jours (Lundi=1 à Dimanche=7) pour 2 PERSONNES au Québec (${profile.displayName} et $partner), ainsi que la LISTE D'ÉPICERIE CONSOLIDÉE pour faire la commande chez Maxi (PC Express).")
-                appendLine()
-                appendLine("PARAMÈTRES DU FOYER :")
-                appendLine("- Budget calorique quotidien pour ${profile.displayName} : ~${budget.dailyCalorieBudgetKcal} kcal/j et ${budget.dailyProteinTargetGrams} g protéines/j (perte de poids durable à partir de ${profile.currentWeightLbs} lb)")
-                appendLine("- Repère quotidien pour $partner : ~${prefs.partnerDailyCaloriesTarget} kcal/j")
-                appendLine("- Cuisiner un seul plat commun avec portions ajustées pour chacun : ${prefs.cookOnceForTwo}")
-                appendLine("- Style culinaire : ${prefs.preferredStyle.label}")
-                appendLine("- Temps de préparation max en semaine : ${prefs.maxPrepMinutesWeekday} min")
-                appendLine("- Budget épicerie hebdo visé (Maxi CAD) : ~${prefs.weeklyGroceryBudgetCad} $")
-                appendLine("- Aliments à éviter / allergies : ${prefs.dislikedOrAllergicFoods.ifBlank { "Aucun" }}")
-                appendLine()
-                appendLine("RÈGLES :")
-                appendLine("1. Utilise des ingrédients faciles à trouver chez Maxi au Québec (Choix du Président / Sans Nom / frais).")
-                appendLine("2. Réutilise intelligemment les ingrédients et les restes pour éviter le gaspillage et respecter le budget.")
-                appendLine("3. Pour chaque repas, précise clairement `yourPortionNote` et `partnerPortionNote`.")
-                appendLine("4. Dans `groceryItems`, consolide les quantités totales pour 2 personnes et indique dans `searchQueryForMaxi` un terme court propre pour la recherche sur maxi.ca (ex: 'poitrine de poulet', 'yogourt grec 0%', 'brocoli').")
+        var lastError: Throwable? = null
+        for (modelName in MODEL_CANDIDATES) {
+            try {
+                val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
+                val model = ai.generativeModel(
+                    modelName = modelName,
+                    generationConfig = generationConfig {
+                        responseMimeType = "application/json"
+                        responseSchema = weeklyMealPlanSchema()
+                    },
+                    systemInstruction = content {
+                        text(COACH_SYSTEM_INSTRUCTION)
+                    },
+                )
+
+                val response = model.generateContent(prompt)
+                val rawJson = sanitizeJsonOutput(response.text)
+                    ?: throw IllegalStateException("Empty Gemini meal plan JSON")
+                val dto = json.decodeFromString<GeminiWeeklyMealPlanDto>(rawJson)
+                if (dto.days.isEmpty()) {
+                    throw IllegalStateException("Empty meal plan days")
+                }
+                val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                return dto.toDomain(
+                    weekStartIso = monday.toString(),
+                    modelLabel = "Gemini AI ($modelName)",
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Gemini meal plan attempt failed on model=$modelName", e)
+                lastError = e
             }
+        }
 
-            val response = model.generateContent(prompt)
-            val rawJson = response.text?.trim()
-                ?: throw IllegalStateException("Empty Gemini meal plan JSON")
-            val dto = json.decodeFromString<GeminiWeeklyMealPlanDto>(rawJson)
-            val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            dto.toDomain(
-                weekStartIso = monday.toString(),
-                modelLabel = "Gemini ($DEFAULT_MODEL)",
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "Gemini meal plan fallback to local generator", e)
-            LocalMealPlanGenerator.generateWeeklyMealPlan(
-                profile = profile,
-                budget = budget,
-                prefs = prefs,
-                sourceLabel = "Planificateur local (secours hors-ligne)",
-            )
+        return LocalMealPlanGenerator.generateWeeklyMealPlan(
+            profile = profile,
+            budget = budget,
+            prefs = prefs,
+            sourceLabel = "Planificateur local (${formatFriendlyError(lastError)})",
+        )
+    }
+
+    private fun sanitizeJsonOutput(raw: String?): String? {
+        val trimmed = raw?.trim() ?: return null
+        if (trimmed.isEmpty()) return null
+        return trimmed
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+    }
+
+    private fun formatFriendlyError(error: Throwable?): String {
+        val msg = error?.localizedMessage.orEmpty()
+        return when {
+            msg.contains("API", ignoreCase = true) && msg.contains("disabled", ignoreCase = true) ->
+                "active Firebase AI Logic dans Firebase Console"
+            msg.contains("403", ignoreCase = true) || msg.contains("permission", ignoreCase = true) ->
+                "accès refusé (vérifie Firebase AI Logic / Gemini Developer API dans la console)"
+            msg.contains("401", ignoreCase = true) || msg.contains("App Check", ignoreCase = true) ->
+                "vérification App Check requise dans Firebase Console"
+            msg.contains("429", ignoreCase = true) || msg.contains("quota", ignoreCase = true) ->
+                "quota temporairement atteint — réessaie dans 1 min"
+            msg.contains("Unable to resolve host", ignoreCase = true) || msg.contains("network", ignoreCase = true) ->
+                "connexion réseau indisponible"
+            msg.isNotBlank() -> msg.take(90)
+            else -> "secours hors-ligne"
         }
     }
 
@@ -442,7 +520,13 @@ class GeminiCoachService(
 
     companion object {
         private const val TAG = "GeminiCoachService"
-        const val DEFAULT_MODEL = "gemini-helium"
+        const val DEFAULT_MODEL = "gemini-4-hydrogen"
+        private val MODEL_CANDIDATES = listOf(
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-helium",
+        )
 
         private const val COACH_SYSTEM_INSTRUCTION = """
 Tu es Momentum, un coach sportif certifié bienveillant, pragmatique et basé sur la science.
@@ -522,6 +606,10 @@ private data class GeminiWorkoutDayDto(
                     suggestedLoad = ex.suggestedLoad,
                     coachingCue = ex.coachingCue,
                     isLowImpact = ex.isLowImpact,
+                    executionSteps = ex.executionSteps,
+                    commonMistakeToAvoid = ex.commonMistakeToAvoid,
+                    breathingTip = ex.breathingTip,
+                    videoSearchQuery = ex.videoSearchQuery,
                 )
             },
         )
@@ -538,6 +626,10 @@ private data class GeminiExerciseDto(
     val suggestedLoad: String = "Modéré",
     val coachingCue: String = "Exécution contrôlée",
     val isLowImpact: Boolean = true,
+    val executionSteps: List<String> = emptyList(),
+    val commonMistakeToAvoid: String = "",
+    val breathingTip: String = "",
+    val videoSearchQuery: String = "",
 )
 
 @Serializable

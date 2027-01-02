@@ -75,7 +75,18 @@ class MainActivity : ComponentActivity() {
                     onRequestNotificationPermission = {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     },
-                    onGeneratePlan = { advanceWeek -> viewModel.generateWeeklyPlan(advanceWeek) },
+                    onGeneratePlan = { advanceWeek, unavailableDays, sessionsPerWeek, weekNote ->
+                        viewModel.generateWeeklyPlan(
+                            advanceWeek = advanceWeek,
+                            unavailableDays = unavailableDays,
+                            sessionsPerWeekOverride = sessionsPerWeek,
+                            weekNote = weekNote,
+                        )
+                    },
+                    onSwapWorkoutDays = viewModel::swapWorkoutDays,
+                    onOpenExternalUrl = { url ->
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    },
                     onAdaptDay = viewModel::adaptWorkoutDay,
                     onMarkDayCompleted = viewModel::markDayCompleted,
                     onStartGuidedWorkout = viewModel::startGuidedWorkout,

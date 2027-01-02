@@ -227,22 +227,42 @@ class MomentumViewModel(
 
     // --- Training Plans & Guided Workouts ---
 
-    fun generateWeeklyPlan(advanceWeek: Boolean = false, overrideProfile: UserProfile? = null) {
+    fun generateWeeklyPlan(
+        advanceWeek: Boolean = false,
+        overrideProfile: UserProfile? = null,
+        unavailableDays: Set<Int>? = null,
+        sessionsPerWeekOverride: Int? = null,
+        weekNote: String = "",
+    ) {
         viewModelScope.launch {
             flags.value = flags.value.copy(generatingPlan = true)
             try {
                 val current = uiState.value
-                val profile = overrideProfile ?: current.profile
-                val trajectory = MilestoneCalculator.computeTrajectory(profile)
+                val baseProfile = overrideProfile ?: current.profile
+                val updatedProfile = baseProfile.copy(
+                    unavailableDayIndices = unavailableDays ?: baseProfile.unavailableDayIndices,
+                    sessionsPerWeek = sessionsPerWeekOverride ?: baseProfile.sessionsPerWeek,
+                )
+                if (updatedProfile != baseProfile) {
+                    userProfileRepository.saveProfile(updatedProfile)
+                }
+                val trajectory = MilestoneCalculator.computeTrajectory(updatedProfile)
                 trainingPlanRepository.generateWeeklyPlan(
-                    profile = profile,
+                    profile = updatedProfile,
                     health = current.healthSummary,
                     trajectory = trajectory,
                     advanceWeek = advanceWeek,
+                    weekNote = weekNote,
                 )
             } finally {
                 flags.value = flags.value.copy(generatingPlan = false)
             }
+        }
+    }
+
+    fun swapWorkoutDays(fromDayIndex: Int, toDayIndex: Int) {
+        viewModelScope.launch {
+            trainingPlanRepository.swapWorkoutDays(fromDayIndex, toDayIndex)
         }
     }
 

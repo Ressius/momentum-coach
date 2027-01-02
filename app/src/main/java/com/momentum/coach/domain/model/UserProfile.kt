@@ -76,6 +76,7 @@ data class UserProfile(
         HomeEquipment.EXERCISE_MAT,
     ),
     val jointConstraints: Set<JointConstraint> = emptySet(),
+    val unavailableDayIndices: Set<Int> = emptySet(), // 1=Lundi .. 7=Dimanche
     val preferredUnit: WeightUnit = WeightUnit.LBS,
     val useDynamicColor: Boolean = false,
     val weeklyReviewReminderEnabled: Boolean = true,

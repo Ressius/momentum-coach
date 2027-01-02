@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -63,11 +62,10 @@ class MomentumFirebaseProvider(private val context: Context) {
                 return
             }
 
-            // Enforce App Check for Firebase AI Logic & Firestore protection
-            val appCheck = FirebaseAppCheck.getInstance()
-            if (BuildConfig.DEBUG) {
-                appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
-            } else {
+            // Only attach Play Integrity App Check in release builds; debug APKs installed on mobile
+            // do not have a Logcat-registered debug token, which would cause Firebase AI Logic 401/403 rejections.
+            if (!BuildConfig.DEBUG) {
+                val appCheck = FirebaseAppCheck.getInstance()
                 appCheck.installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
             }
 

@@ -13,6 +13,10 @@ data class ExercisePrescription(
     val suggestedLoad: String,
     val coachingCue: String,
     val isLowImpact: Boolean = true,
+    val executionSteps: List<String> = emptyList(),
+    val commonMistakeToAvoid: String = "",
+    val breathingTip: String = "",
+    val videoSearchQuery: String = "",
 )
 
 @Serializable

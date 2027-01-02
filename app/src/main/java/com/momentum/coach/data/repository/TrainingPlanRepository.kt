@@ -78,6 +78,7 @@ class TrainingPlanRepository(
         health: HealthDashboardSummary,
         trajectory: TrajectorySummary,
         advanceWeek: Boolean = false,
+        weekNote: String = "",
     ): WeeklyTrainingPlan {
         val current = activePlan.first()
         val nextWeekNumber = when {
@@ -92,10 +93,22 @@ class TrainingPlanRepository(
             trajectory = trajectory,
             weekNumber = nextWeekNumber,
             previousPlan = current,
+            weekNote = weekNote,
         )
 
         savePlan(generated)
         return generated
+    }
+
+    suspend fun swapWorkoutDays(fromDayIndex: Int, toDayIndex: Int): WeeklyTrainingPlan? {
+        val current = activePlan.first() ?: return null
+        val updated = com.momentum.coach.domain.usecase.WorkoutScheduleUseCase.swapDays(
+            plan = current,
+            fromDayIndex = fromDayIndex,
+            toDayIndex = toDayIndex,
+        )
+        savePlan(updated)
+        return updated
     }
 
     suspend fun adaptDay(

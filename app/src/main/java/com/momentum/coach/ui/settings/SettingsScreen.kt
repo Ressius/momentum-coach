@@ -373,7 +373,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "Momentum v1.0.1 (Turquoise & Mauve OLED) · ${MilestoneCalculator.formatHeight(profile.heightInches)}",
+            text = "Momentum v1.1.0 (Turquoise & Mauve OLED) · ${MilestoneCalculator.formatHeight(profile.heightInches)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -63,7 +63,9 @@ fun MomentumApp(
     onSyncHealthNow: () -> Unit,
     onOpenHealthConnectSettings: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
-    onGeneratePlan: (Boolean) -> Unit,
+    onGeneratePlan: (advanceWeek: Boolean, unavailableDays: Set<Int>, sessionsPerWeek: Int, weekNote: String) -> Unit,
+    onSwapWorkoutDays: (fromDayIndex: Int, toDayIndex: Int) -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
     onAdaptDay: (Int, TrainingEnvironment, Int, String) -> Unit,
     onMarkDayCompleted: (Int, Int, String) -> Unit,
     onStartGuidedWorkout: (WorkoutDay) -> Unit,
@@ -104,6 +106,7 @@ fun MomentumApp(
             hasWriteExercisePermission = uiState.healthPermissions.hasWriteExercisePermission,
             onCancel = onCancelGuidedWorkout,
             onFinishWorkout = onFinishGuidedWorkout,
+            onOpenExerciseVideo = onOpenExternalUrl,
         )
         return
     }
@@ -166,9 +169,11 @@ fun MomentumApp(
                 1 -> WeeklyPlanScreen(
                     uiState = uiState,
                     onGeneratePlan = onGeneratePlan,
+                    onSwapWorkoutDays = onSwapWorkoutDays,
                     onAdaptDay = onAdaptDay,
                     onMarkDayCompleted = onMarkDayCompleted,
                     onStartGuidedWorkout = onStartGuidedWorkout,
+                    onOpenExerciseVideo = onOpenExternalUrl,
                     modifier = Modifier.padding(innerPadding),
                 )
                 2 -> NutritionScreen(

@@ -41,9 +41,13 @@ object LocalAdaptivePlanGenerator {
         weekNumber: Int = 1,
         referenceDate: LocalDate = LocalDate.now(),
         sourceLabel: String = "Moteur adaptatif local Momentum",
+        unavailableDayIndices: Set<Int> = profile.unavailableDayIndices,
     ): WeeklyTrainingPlan {
         val monday = referenceDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        val activeDaysIndices = pickActiveDayIndices(profile.sessionsPerWeek.coerceIn(2, 6))
+        val activeDaysIndices = WorkoutScheduleUseCase.pickActiveDayIndices(
+            sessionsPerWeek = profile.sessionsPerWeek.coerceIn(1, 6),
+            unavailableDays = unavailableDayIndices,
+        )
         val envList = profile.preferredEnvironments.ifEmpty {
             setOf(TrainingEnvironment.HOME_WITH_EQUIPMENT)
         }.toList()
@@ -65,7 +69,9 @@ object LocalAdaptivePlanGenerator {
         var workoutCounter = 0
         val days = (1..7).map { dayIdx ->
             val dayName = FRENCH_DAYS[dayIdx - 1]
-            if (dayIdx !in activeDaysIndices) {
+            if (dayIdx in unavailableDayIndices) {
+                WorkoutScheduleUseCase.buildUnavailableRestDay(dayIdx)
+            } else if (dayIdx !in activeDaysIndices) {
                 WorkoutDay(
                     dayIndex = dayIdx,
                     dayName = dayName,
@@ -237,14 +243,6 @@ object LocalAdaptivePlanGenerator {
             },
         )
         return parts.joinToString(" ")
-    }
-
-    private fun pickActiveDayIndices(sessionsPerWeek: Int): Set<Int> = when (sessionsPerWeek) {
-        2 -> setOf(1, 4)
-        3 -> setOf(1, 3, 5)
-        4 -> setOf(1, 2, 4, 6)
-        5 -> setOf(1, 2, 3, 5, 6)
-        else -> setOf(1, 2, 3, 4, 5, 6)
     }
 
     private fun buildWorkoutForEnvironment(

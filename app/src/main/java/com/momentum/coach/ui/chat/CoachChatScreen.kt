@@ -101,9 +101,9 @@ fun CoachChatScreen(
                     )
                     Text(
                         text = if (uiState.isCloudGeminiAvailable) {
-                            "gemini-helium • Récupération ${uiState.healthSummary.recoveryScore}/100"
+                            "gemini-4-hydrogen · Récupération ${uiState.healthSummary.recoveryScore}/100"
                         } else {
-                            "Mode local • Récupération ${uiState.healthSummary.recoveryScore}/100"
+                            "Mode local · Récupération ${uiState.healthSummary.recoveryScore}/100"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary,

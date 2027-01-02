@@ -78,11 +78,15 @@ object SafetyGuardrailsUseCase {
             "${plan.adjustmentRationale.trim()}\n\n${guardrailNotes.joinToString(" ")}"
         }
 
-        return plan.copy(
+        val sanitizedPlan = plan.copy(
             adjustmentRationale = enrichedRationale,
             recommendedDailySteps = safeSteps,
             recommendedDailyCaloriesKcal = safeCalories,
             days = sanitizedDays,
+        )
+        return WorkoutScheduleUseCase.enforceUnavailableDays(
+            plan = sanitizedPlan,
+            unavailableDays = profile.unavailableDayIndices,
         )
     }
 
